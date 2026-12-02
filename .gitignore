@@ -1,0 +1,37 @@
+node_modules/
+.next/
+out/
+build/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.open-next/
+.wrangler/
+.dev.vars
+
+# Local backup and build artifacts
+*.bak
+*.build42-backup
+*.tsbuildinfo
+# Local temporary artifacts
+.wrangler-dry-run/
+BACKUP-*/
+backups/
+lint-errors.json
+
+# Temporary diagnostic files
+/-Pattern
+/e diff --shortstat
+/lint-errors.json
+
+# Local backups
+/_headers.pre-deploy.backup
+/wrangler.jsonc.build48-backup
+
+# R2 smoke test files
+/wrangler.r2-smoke.jsonc
+/r2-binding-smoke-test.mjs

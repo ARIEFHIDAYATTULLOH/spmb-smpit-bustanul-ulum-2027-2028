@@ -1,0 +1,868 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider          = "postgresql"
+  url               = env("DATABASE_URL")
+  directUrl         = env("DIRECT_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  VERIFIKATOR
+  PANITIA
+}
+
+enum StaffModule {
+  DASHBOARD
+  REGISTRATION
+  VERIFICATION
+  SELECTION
+  RESULTS
+  REREGISTRATION
+  FINANCE
+  REPORTS
+  USERS
+  TASKS
+  AUDIT_LOG
+}
+
+enum StaffPermissionLevel {
+  NONE
+  VIEW
+  EDIT
+  APPROVE
+  MANAGE
+}
+
+enum StaffTaskType {
+  VERIFY_DOCUMENTS
+  REVIEW_REGISTRATION
+  ENTER_SELECTION_SCORE
+  REVIEW_PAYMENT
+  PROCESS_REREGISTRATION
+  OTHER
+}
+
+enum StaffTaskStatus {
+  OPEN
+  IN_PROGRESS
+  BLOCKED
+  COMPLETED
+  CANCELLED
+}
+
+enum NotificationChannel {
+  WHATSAPP
+  EMAIL
+}
+
+enum NotificationStatus {
+  PREPARED
+  SENT
+  FAILED
+  CANCELLED
+}
+
+enum RegistrationStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  NEEDS_REVISION
+  VERIFIED
+  IN_SELECTION
+  ACCEPTED
+  WAITLISTED
+  REJECTED
+  RE_REGISTERED
+  WITHDRAWN
+}
+
+enum WaveStatus {
+  DRAFT
+  SCHEDULED
+  OPEN
+  CLOSED
+  ARCHIVED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum ParentType {
+  FATHER
+  MOTHER
+  GUARDIAN
+}
+
+enum DocumentType {
+  FAMILY_CARD
+  BIRTH_CERTIFICATE
+  PHOTO
+  GRADUATION_CERTIFICATE
+  SCHOOL_REPORT
+  OTHER
+}
+
+enum DocumentStatus {
+  PENDING
+  APPROVED
+  NEEDS_REVISION
+  REJECTED
+  VOIDED
+}
+
+enum StorageProvider {
+  R2
+  GOOGLE_DRIVE
+}
+
+enum SelectionCategory {
+  ADMINISTRATION
+  QURAN_RECITATION
+  GENERAL_INTERVIEW
+  ACADEMIC_TEST
+  APPLICANT_INTERVIEW
+  PARENT_INTERVIEW
+}
+
+enum SelectionResultStatus {
+  UNDECIDED
+  ACCEPTED
+  WAITLISTED
+  NOT_ACCEPTED
+}
+
+enum ReRegistrationStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum ReRegistrationPaymentStatus {
+  NOT_REQUIRED
+  UNPAID
+  PENDING_VERIFICATION
+  PAID
+  REJECTED
+}
+
+enum FeeDiscountValueType {
+  FIXED_AMOUNT
+  PERCENTAGE
+}
+
+enum FeeAssessmentStatus {
+  DRAFT
+  ISSUED
+  VOID
+}
+
+enum PaymentComponent {
+  SPP
+  BUILDING
+  PANGKAL
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  QRIS
+  OTHER
+}
+
+enum PaymentStatus {
+  PENDING_VERIFICATION
+  VERIFIED
+  REJECTED
+  VOIDED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         UserRole @default(PANITIA)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  verifiedDocuments       ApplicantDocument[]     @relation("DocumentVerifier")
+  archivedDocuments       ApplicantDocument[]     @relation("DocumentArchiver")
+  verificationLogs        VerificationLog[]       @relation("VerificationActor")
+  selectionScores         SelectionScore[]        @relation("ScoreEvaluator")
+  auditLogs               AuditLog[]              @relation("AuditActor")
+  sessions                UserSession[]
+  passwordResetTokens     PasswordResetToken[]
+  updatedSettings         SiteSetting[]           @relation("SettingUpdater")
+  reviewedReRegistrations ReRegistration[]        @relation("ReRegistrationReviewer")
+  assignedFeeProfiles     ApplicantFeeProfile[]   @relation("FeeProfileAssigner")
+  verifiedPayments        PaymentTransaction[]    @relation("PaymentVerifier")
+  voidedPayments          PaymentTransaction[]    @relation("PaymentVoider")
+  modulePermissions       StaffModulePermission[]
+  assignedTasks           StaffTask[]             @relation("TaskAssignee")
+  createdTasks            StaffTask[]             @relation("TaskCreator")
+  notificationLogs        NotificationLog[]
+  financeLedgerEntries    FinanceLedgerEntry[]    @relation("FinanceLedgerActor")
+
+  @@index([role, isActive])
+}
+
+model StaffModulePermission {
+  id        String               @id @default(cuid())
+  userId    String
+  module    StaffModule
+  level     StaffPermissionLevel @default(NONE)
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, module])
+  @@index([module, level])
+}
+
+model StaffTask {
+  id                 String          @id @default(cuid())
+  title              String
+  description        String?
+  type               StaffTaskType   @default(OTHER)
+  status             StaffTaskStatus @default(OPEN)
+  priority           Int             @default(2)
+  dueAt              DateTime?
+  registrationNumber String?
+  assignedToId       String
+  createdById        String
+  completedAt        DateTime?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  assignee           User            @relation("TaskAssignee", fields: [assignedToId], references: [id], onDelete: Restrict)
+  creator            User            @relation("TaskCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([assignedToId, status, dueAt])
+  @@index([createdById, createdAt])
+  @@index([registrationNumber])
+}
+
+model AcademicYear {
+  id                    String   @id @default(cuid())
+  code                  String   @unique // 2027/2028
+  name                  String   @default("Tahun Pelajaran 2027/2028")
+  isActive              Boolean  @default(false)
+  quotaTotal            Int? // null = belum ditetapkan
+  registrationFeeAmount Decimal  @default(0) @db.Decimal(12, 2)
+  registrationFeeFree   Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  waves                    RegistrationWave[]
+  registrations            Registration[]
+  components               SelectionComponent[]
+  announcements            Announcement[]
+  documentRequirements     DocumentRequirement[]
+  feeTariffs               FeeTariff[]
+  specialDiscountPolicies  SpecialDiscountPolicy[]
+  settlementDiscountPolicy SettlementDiscountPolicy?
+
+  @@index([isActive])
+}
+
+model RegistrationWave {
+  id             String     @id @default(cuid())
+  academicYearId String
+  code           String
+  name           String
+  description    String?
+  startsAt       DateTime?
+  endsAt         DateTime?
+  quota          Int? // null = tidak dibatasi per gelombang
+  status         WaveStatus @default(DRAFT)
+  sortOrder      Int        @default(0)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  academicYear  AcademicYear   @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  registrations Registration[]
+
+  @@unique([academicYearId, code])
+  @@index([academicYearId, status, sortOrder])
+  @@index([startsAt, endsAt])
+}
+
+model Applicant {
+  id         String    @id @default(cuid())
+  fullName   String
+  nickname   String?
+  nik        String?   @unique
+  nisn       String?   @unique
+  gender     Gender?
+  birthPlace String?
+  birthDate  DateTime?
+  religion   String?
+  address    String?
+  village    String?
+  district   String?
+  regency    String?
+  province   String?
+  postalCode String?
+  phone      String?
+  email      String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  parents        ApplicantParent[]
+  previousSchool PreviousSchool?
+  registrations  Registration[]
+
+  @@index([fullName])
+}
+
+model ApplicantParent {
+  id          String     @id @default(cuid())
+  applicantId String
+  type        ParentType
+  fullName    String
+  nik         String?
+  occupation  String?
+  education   String?
+  phone       String?
+  email       String?
+  address     String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  applicant Applicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+
+  @@unique([applicantId, type])
+  @@index([phone])
+}
+
+model PreviousSchool {
+  id             String  @id @default(cuid())
+  applicantId    String  @unique
+  name           String
+  npsn           String?
+  address        String?
+  graduationYear Int?
+  examNumber     String?
+
+  applicant Applicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+}
+
+model Registration {
+  id                 String             @id @default(cuid())
+  registrationNumber String             @unique
+  academicYearId     String
+  waveId             String
+  applicantId        String
+  status             RegistrationStatus @default(SUBMITTED)
+  adminNotes         String?
+  submittedAt        DateTime           @default(now())
+  verifiedAt         DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  academicYear         AcademicYear              @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  wave                 RegistrationWave          @relation(fields: [waveId], references: [id], onDelete: Restrict)
+  applicant            Applicant                 @relation(fields: [applicantId], references: [id], onDelete: Restrict)
+  documents            ApplicantDocument[]
+  accessTokens         RegistrationAccessToken[]
+  verificationLogs     VerificationLog[]
+  selectionScores      SelectionScore[]
+  selectionResult      SelectionResult?
+  reRegistration       ReRegistration?
+  feeProfile           ApplicantFeeProfile?
+  feeAssessment        FeeAssessment?
+  payments             PaymentTransaction[]
+  financeLedgerEntries FinanceLedgerEntry[]
+  notificationLogs     NotificationLog[]
+
+  @@unique([academicYearId, applicantId])
+  @@index([academicYearId, status, submittedAt])
+  @@index([waveId, status])
+  @@index([applicantId])
+}
+
+model ApplicantDocument {
+  id              String          @id @default(cuid())
+  registrationId  String
+  type            DocumentType
+  originalName    String
+  storageKey      String          @unique
+  storageProvider StorageProvider @default(GOOGLE_DRIVE)
+  mimeType        String
+  sizeBytes       Int
+  status          DocumentStatus  @default(PENDING)
+  reviewerId      String?
+  reviewNotes     String?
+  uploadedAt      DateTime        @default(now())
+  reviewedAt      DateTime?
+  archivedAt      DateTime?
+  archivedById    String?
+  archiveReason   String?
+
+  registration Registration         @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  reviewer     User?                @relation("DocumentVerifier", fields: [reviewerId], references: [id], onDelete: SetNull)
+  archivedBy   User?                @relation("DocumentArchiver", fields: [archivedById], references: [id], onDelete: SetNull)
+  requirement  DocumentRequirement? @relation(fields: [requirementId], references: [id], onDelete: SetNull)
+
+  requirementId String?
+
+  @@index([registrationId, type])
+  @@index([status, uploadedAt])
+  @@index([archivedAt, uploadedAt])
+}
+
+model VerificationLog {
+  id             String   @id @default(cuid())
+  registrationId String
+  actorId        String?
+  action         String
+  notes          String?
+  createdAt      DateTime @default(now())
+
+  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  actor        User?        @relation("VerificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([registrationId, createdAt])
+}
+
+model SelectionComponent {
+  id             String            @id @default(cuid())
+  academicYearId String
+  category       SelectionCategory
+  name           String
+  description    String?
+  maxScore       Decimal           @default(100) @db.Decimal(7, 2)
+  weight         Decimal?          @db.Decimal(7, 2)
+  isRequired     Boolean           @default(true)
+  isActive       Boolean           @default(true)
+  sortOrder      Int               @default(0)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  academicYear AcademicYear     @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  scores       SelectionScore[]
+
+  @@unique([academicYearId, category])
+  @@index([academicYearId, isActive, sortOrder])
+}
+
+model SelectionScore {
+  id             String    @id @default(cuid())
+  registrationId String
+  componentId    String
+  evaluatorId    String?
+  score          Decimal?  @db.Decimal(7, 2)
+  notes          String?
+  evaluatedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  registration Registration       @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  component    SelectionComponent @relation(fields: [componentId], references: [id], onDelete: Restrict)
+  evaluator    User?              @relation("ScoreEvaluator", fields: [evaluatorId], references: [id], onDelete: SetNull)
+
+  @@unique([registrationId, componentId])
+  @@index([componentId, evaluatorId])
+}
+
+model SelectionResult {
+  id             String                @id @default(cuid())
+  registrationId String                @unique
+  status         SelectionResultStatus @default(UNDECIDED)
+  finalScore     Decimal?              @db.Decimal(9, 2)
+  decisionNotes  String?
+  decidedAt      DateTime?
+  publishedAt    DateTime?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+}
+
+model Announcement {
+  id             String    @id @default(cuid())
+  academicYearId String
+  title          String
+  content        String
+  isPublished    Boolean   @default(false)
+  publishedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+
+  @@index([academicYearId, isPublished, publishedAt])
+}
+
+model ReRegistration {
+  id               String                      @id @default(cuid())
+  registrationId   String                      @unique
+  status           ReRegistrationStatus        @default(NOT_STARTED)
+  paymentRequired  Boolean                     @default(false)
+  feeAmount        Decimal                     @default(0) @db.Decimal(12, 2)
+  paymentStatus    ReRegistrationPaymentStatus @default(NOT_REQUIRED)
+  paymentReference String?
+  paymentNotes     String?
+  notes            String?
+  confirmedAt      DateTime?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  reviewedAt       DateTime?
+  reviewerId       String?
+  createdAt        DateTime                    @default(now())
+  updatedAt        DateTime                    @updatedAt
+
+  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  reviewer     User?        @relation("ReRegistrationReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([status, updatedAt])
+  @@index([paymentStatus, updatedAt])
+}
+
+model DocumentRequirement {
+  id               String       @id @default(cuid())
+  academicYearId   String
+  type             DocumentType
+  label            String
+  description      String?
+  isRequired       Boolean      @default(true)
+  maxSizeBytes     Int          @default(5242880)
+  allowedMimeTypes String[]     @default(["image/jpeg", "image/png", "application/pdf"])
+  sortOrder        Int          @default(0)
+  isActive         Boolean      @default(true)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  academicYear AcademicYear        @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  documents    ApplicantDocument[]
+
+  @@unique([academicYearId, type])
+  @@index([academicYearId, isActive, sortOrder])
+}
+
+model UserSession {
+  id         String    @id @default(cuid())
+  userId     String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  lastSeenAt DateTime?
+  revokedAt  DateTime?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt, revokedAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model RegistrationAccessToken {
+  id             String    @id @default(cuid())
+  registrationId String
+  tokenHash      String    @unique
+  expiresAt      DateTime
+  usedAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+
+  @@index([registrationId, expiresAt])
+}
+
+model SiteSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       Json
+  description String?
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  updatedBy User? @relation("SettingUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById, updatedAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  beforeData Json?
+  afterData  Json?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId, createdAt])
+}
+
+model NotificationLog {
+  id                String              @id @default(cuid())
+  registrationId    String
+  createdById       String
+  channel           NotificationChannel @default(WHATSAPP)
+  templateKey       String
+  recipientName     String
+  recipientAddress  String
+  message           String
+  status            NotificationStatus  @default(PREPARED)
+  providerReference String?
+  sentAt            DateTime?
+  failureReason     String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  registration      Registration        @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  createdBy         User                @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([registrationId, createdAt])
+  @@index([status, createdAt])
+  @@index([createdById, createdAt])
+}
+
+model PaymentTransaction {
+  id                   String           @id @default(cuid())
+  registrationId       String
+  component            PaymentComponent
+  amount               Decimal          @db.Decimal(14, 2)
+  method               PaymentMethod
+  reference            String?
+  notes                String?
+  status               PaymentStatus    @default(PENDING_VERIFICATION)
+  paidAt               DateTime         @default(now())
+  verifiedAt           DateTime?
+  verifiedById         String?
+  rejectionReason      String?
+  proofStorageKey      String?
+  proofStorageProvider StorageProvider  @default(GOOGLE_DRIVE)
+  proofUploadedAt      DateTime?
+  proofOriginalName    String?
+  proofMimeType        String?
+  proofSizeBytes       Int?
+  receiptNumber        String?          @unique
+  voidReason           String?
+  voidedAt             DateTime?
+  voidedById           String?
+  voidedBy             User?            @relation("PaymentVoider", fields: [voidedById], references: [id], onDelete: SetNull)
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  registration  Registration         @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  verifier      User?                @relation("PaymentVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  sppPeriods    PaymentSppPeriod[]
+  ledgerEntries FinanceLedgerEntry[]
+
+  @@index([registrationId, component, status])
+  @@index([status, createdAt])
+}
+
+model PaymentSppPeriod {
+  id             String   @id @default(cuid())
+  paymentId      String
+  registrationId String
+  monthCode      String
+  createdAt      DateTime @default(now())
+
+  payment PaymentTransaction @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@unique([registrationId, monthCode])
+  @@index([paymentId])
+}
+
+model LoginAttempt {
+  id             String   @id @default(cuid())
+  identifierHash String
+  ipHash         String
+  succeeded      Boolean  @default(false)
+  attemptedAt    DateTime @default(now())
+
+  @@index([identifierHash, succeeded, attemptedAt])
+  @@index([ipHash, succeeded, attemptedAt])
+  @@index([attemptedAt])
+}
+
+model OccupationLevel {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  groupName String
+  sortOrder Int      @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tariffs     FeeTariff[]
+  feeProfiles ApplicantFeeProfile[]
+
+  @@index([isActive, sortOrder])
+}
+
+model FeeTariff {
+  id                String   @id @default(cuid())
+  academicYearId    String
+  occupationLevelId String
+  unitCode          String   @default("SMP_IT_BU")
+  sppMonthly        Decimal  @default(0) @db.Decimal(14, 2)
+  buildingFee       Decimal  @default(0) @db.Decimal(14, 2)
+  pangkalFee        Decimal  @default(0) @db.Decimal(14, 2)
+  isConfigured      Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  academicYear    AcademicYear    @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  occupationLevel OccupationLevel @relation(fields: [occupationLevelId], references: [id], onDelete: Restrict)
+
+  @@unique([academicYearId, occupationLevelId, unitCode])
+  @@index([academicYearId, unitCode])
+}
+
+model SpecialDiscountPolicy {
+  id                String               @id @default(cuid())
+  academicYearId    String
+  code              String
+  name              String
+  priority          Int
+  sppValueType      FeeDiscountValueType @default(FIXED_AMOUNT)
+  sppValue          Decimal              @default(0) @db.Decimal(14, 2)
+  buildingValueType FeeDiscountValueType @default(FIXED_AMOUNT)
+  buildingValue     Decimal              @default(0) @db.Decimal(14, 2)
+  requiresEvidence  Boolean              @default(false)
+  description       String?
+  isActive          Boolean              @default(true)
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  academicYear AcademicYear          @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  feeProfiles  ApplicantFeeProfile[]
+
+  @@unique([academicYearId, code])
+  @@unique([academicYearId, priority])
+  @@index([academicYearId, isActive, priority])
+}
+
+model SettlementDiscountPolicy {
+  id             String               @id @default(cuid())
+  academicYearId String               @unique
+  valueType      FeeDiscountValueType @default(PERCENTAGE)
+  sppValue       Decimal              @default(0) @db.Decimal(14, 2)
+  buildingValue  Decimal              @default(0) @db.Decimal(14, 2)
+  isActive       Boolean              @default(false)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+}
+
+model ApplicantFeeProfile {
+  id                      String   @id @default(cuid())
+  registrationId          String   @unique
+  occupationLevelId       String
+  parentOccupation        String?
+  specialDiscountPolicyId String?
+  assignedById            String?
+  assignedAt              DateTime @default(now())
+  notes                   String?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  registration          Registration           @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  occupationLevel       OccupationLevel        @relation(fields: [occupationLevelId], references: [id], onDelete: Restrict)
+  specialDiscountPolicy SpecialDiscountPolicy? @relation(fields: [specialDiscountPolicyId], references: [id], onDelete: Restrict)
+  assignedBy            User?                  @relation("FeeProfileAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  @@index([occupationLevelId])
+  @@index([specialDiscountPolicyId])
+}
+
+model FeeAssessment {
+  id                               String                @id @default(cuid())
+  registrationId                   String                @unique
+  status                           FeeAssessmentStatus   @default(DRAFT)
+  academicYearCode                 String
+  unitCode                         String
+  occupationLevelCode              String
+  occupationLevelName              String
+  parentOccupationSnapshot         String?
+  sppMonthly                       Decimal               @db.Decimal(14, 2)
+  sppMonths                        Int                   @default(12)
+  sppGross                         Decimal               @db.Decimal(14, 2)
+  buildingGross                    Decimal               @db.Decimal(14, 2)
+  pangkalGross                     Decimal               @db.Decimal(14, 2)
+  specialDiscountCode              String?
+  specialDiscountName              String?
+  specialDiscountPriority          Int?
+  specialDiscountSppValueType      FeeDiscountValueType?
+  specialDiscountSppValue          Decimal?              @db.Decimal(14, 2)
+  specialDiscountBuildingValueType FeeDiscountValueType?
+  specialDiscountBuildingValue     Decimal?              @db.Decimal(14, 2)
+  specialDiscountSpp               Decimal               @default(0) @db.Decimal(14, 2)
+  specialDiscountBuilding          Decimal               @default(0) @db.Decimal(14, 2)
+  sppAfterSpecial                  Decimal               @db.Decimal(14, 2)
+  buildingAfterSpecial             Decimal               @db.Decimal(14, 2)
+  settlementDiscountType           FeeDiscountValueType?
+  settlementDiscountSppValue       Decimal               @default(0) @db.Decimal(14, 2)
+  settlementDiscountBuildingValue  Decimal               @default(0) @db.Decimal(14, 2)
+  settlementDiscountSpp            Decimal               @default(0) @db.Decimal(14, 2)
+  settlementDiscountBuilding       Decimal               @default(0) @db.Decimal(14, 2)
+  amountDueAfterSpecial            Decimal               @db.Decimal(14, 2)
+  amountDueIfSettled               Decimal               @db.Decimal(14, 2)
+  issuedAt                         DateTime?
+  createdAt                        DateTime              @default(now())
+  updatedAt                        DateTime              @updatedAt
+
+  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}
+
+enum FinanceLedgerEventType {
+  PAYMENT_VERIFIED
+  PAYMENT_VOIDED
+}
+
+model FinanceLedgerEntry {
+  id             String                 @id @default(cuid())
+  paymentId      String
+  registrationId String
+  actorId        String?
+  eventType      FinanceLedgerEventType
+  component      PaymentComponent
+  amount         Decimal                @db.Decimal(14, 2)
+  reference      String?
+  createdAt      DateTime               @default(now())
+
+  payment      PaymentTransaction @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  registration Registration       @relation(fields: [registrationId], references: [id], onDelete: Restrict)
+  actor        User?              @relation("FinanceLedgerActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@unique([paymentId, eventType])
+  @@index([registrationId, component, createdAt])
+  @@index([eventType, createdAt])
+}

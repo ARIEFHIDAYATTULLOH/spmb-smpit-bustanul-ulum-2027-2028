@@ -1,0 +1,32 @@
+{
+    "$schema":  "./node_modules/wrangler/config-schema.json",
+    "name":  "spmb-smpit-bustanul-ulum",
+    "main":  ".open-next/worker.js",
+    "upload_source_maps":  true,
+    "compatibility_date":  "2026-11-17",
+    "compatibility_flags":  [
+                                "nodejs_compat"
+                            ],
+    "assets":  {
+                   "directory":  ".open-next/assets",
+                   "binding":  "ASSETS"
+               },
+    "hyperdrive":  [
+                       {
+                           "binding":  "HYPERDRIVE",
+                           "id":  "c4180664eb1c4dfba0677574fa705b68"
+                       }
+                   ],
+    "r2_buckets":  [
+                       {
+                           "binding":  "SPMB_STORAGE",
+                           "bucket_name":  "spmb-storage-production"
+                       }
+                   ],
+    "observability":  {
+                          "enabled":  true
+                      },
+    "vars":  {
+                 "SPMB_STORAGE_PROVIDER":  "R2"
+             }
+}

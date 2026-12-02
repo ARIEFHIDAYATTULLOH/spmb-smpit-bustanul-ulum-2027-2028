@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+:root { --forest: #073d32; --forest-deep: #052e27; --gold: #c8a85b; --ink: #17231f; --muted: #68756f; --paper: #f7f8f4; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: Arial, Helvetica, sans-serif; }
+button, a { -webkit-tap-highlight-color: transparent; }
+::selection { background: #d8c28a; color: #102b24; }
