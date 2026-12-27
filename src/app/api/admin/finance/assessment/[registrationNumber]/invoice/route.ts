@@ -1,7 +1,7 @@
 import { authorizeApiModule } from '@/lib/auth/module-permissions';
 import { NextResponse } from 'next/server';
-import PDFDocument from 'pdfkit';
 import { getDb } from '@/lib/db';
+import { SimplePdfBuilder } from '@/lib/pdf';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,39 +16,56 @@ export async function GET(_request: Request, context: { params: Promise<{ regist
     include: { applicant: { select: { fullName: true } }, feeAssessment: true },
   });
   const a = registration?.feeAssessment;
-  if (!registration || !a || a.status !== 'ISSUED') return NextResponse.json({ error: 'Tagihan belum diterbitkan atau tidak ditemukan.' }, { status: 404 });
-  const pdf = await new Promise<Buffer>((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margin: 48, info: { Title: `Tagihan ${registrationNumber}`, Author: 'SPMB SMP IT Bustanul Ulum' } });
-    const chunks: Buffer[] = [];
-    doc.on('data', (chunk: Buffer) => chunks.push(chunk));
-    doc.on('end', () => resolve(Buffer.concat(chunks)));
-    doc.on('error', reject);
-    const money = (v: unknown) => `Rp ${Number(v).toLocaleString('id-ID')}`;
-    const row = (label: string, value: unknown) => { doc.fontSize(10).fillColor('#555').text(label, 52, doc.y, { continued: true, width: 260 }); doc.fontSize(10).fillColor('#222').text(money(value)); doc.moveDown(0.55); };
-    doc.fontSize(17).fillColor('#073d32').text('SMP IT BUSTANUL ULUM', { align: 'center' });
-    doc.moveDown(0.3).fontSize(10).fillColor('#555').text('RINCIAN TAGIHAN DAFTAR ULANG', { align: 'center' });
-    doc.moveDown(1).strokeColor('#b69a55').moveTo(52, doc.y).lineTo(543, doc.y).stroke(); doc.moveDown(1);
-    doc.fontSize(10).fillColor('#555').text(`Nomor pendaftaran: ${registration.registrationNumber}`);
-    doc.text(`Nama calon siswa: ${registration.applicant.fullName}`);
-    doc.text(`Tahun pelajaran: ${a.academicYearCode}`);
-    doc.text(`Level pekerjaan orang tua: ${a.occupationLevelName}`);
-    doc.moveDown(1);
-    row('SPP 12 bulan (sebelum potongan)', a.sppGross);
-    row('Potongan khusus SPP', a.specialDiscountSpp);
-    row('SPP setelah potongan khusus', a.sppAfterSpecial);
-    row('Bangunan (sebelum potongan)', a.buildingGross);
-    row('Potongan khusus bangunan', a.specialDiscountBuilding);
-    row('Bangunan setelah potongan khusus', a.buildingAfterSpecial);
-    row('Pangkal (tanpa potongan)', a.pangkalGross);
-    doc.moveDown(0.5).strokeColor('#ddd').moveTo(52, doc.y).lineTo(543, doc.y).stroke(); doc.moveDown(0.8);
-    row('Total tagihan setelah potongan khusus', a.amountDueAfterSpecial);
-    row('Potensi diskon pelunasan SPP', a.settlementDiscountSpp);
-    row('Potensi diskon pelunasan bangunan', a.settlementDiscountBuilding);
-    row('Total jika syarat diskon pelunasan terpenuhi', a.amountDueIfSettled);
-    doc.moveDown(1).fontSize(9).fillColor('#666').text('Diskon pelunasan hanya diberikan setelah SPP 12 bulan, bangunan, dan pangkal lunas serta seluruh pembayaran diverifikasi. Diskon pelunasan hanya mengurangi SPP dan bangunan. Pangkal tidak mendapat potongan.', { width: 490 });
-    doc.moveDown(1).fontSize(9).text('Dokumen ini merupakan rincian tagihan, bukan bukti pelunasan.', { align: 'center' });
-    doc.end();
+  if (!registration || !a || a.status !== 'ISSUED') {
+    return NextResponse.json({ error: 'Tagihan belum diterbitkan atau tidak ditemukan.' }, { status: 404 });
+  }
+
+  const money = (v: unknown) => `Rp ${Number(v).toLocaleString('id-ID')}`;
+  const pdf = await SimplePdfBuilder.create({
+    title: `Tagihan ${registration.registrationNumber}`,
+    author: 'SPMB SMP IT Bustanul Ulum',
+    margin: 48,
   });
+
+  pdf.header('SMP IT BUSTANUL ULUM', 'RINCIAN TAGIHAN DAFTAR ULANG');
+  pdf.line(`Nomor pendaftaran: ${registration.registrationNumber}`, { muted: true });
+  pdf.line(`Nama calon siswa: ${registration.applicant.fullName}`, { muted: true });
+  pdf.line(`Tahun pelajaran: ${a.academicYearCode}`, { muted: true });
+  pdf.line(`Level pekerjaan orang tua: ${a.occupationLevelName}`, { muted: true });
+  pdf.spacer(12);
+
+  pdf.keyValue('SPP 12 bulan (sebelum potongan)', money(a.sppGross), 270);
+  pdf.keyValue('Potongan khusus SPP', money(a.specialDiscountSpp), 270);
+  pdf.keyValue('SPP setelah potongan khusus', money(a.sppAfterSpecial), 270);
+  pdf.keyValue('Bangunan (sebelum potongan)', money(a.buildingGross), 270);
+  pdf.keyValue('Potongan khusus bangunan', money(a.specialDiscountBuilding), 270);
+  pdf.keyValue('Bangunan setelah potongan khusus', money(a.buildingAfterSpecial), 270);
+  pdf.keyValue('Pangkal (tanpa potongan)', money(a.pangkalGross), 270);
+
+  pdf.spacer(4);
+  pdf.divider();
+  pdf.keyValue('Total tagihan setelah potongan khusus', money(a.amountDueAfterSpecial), 270);
+  pdf.keyValue('Potensi diskon pelunasan SPP', money(a.settlementDiscountSpp), 270);
+  pdf.keyValue('Potensi diskon pelunasan bangunan', money(a.settlementDiscountBuilding), 270);
+  pdf.keyValue('Total jika syarat diskon pelunasan terpenuhi', money(a.amountDueIfSettled), 270);
+
+  pdf.spacer(12);
+  pdf.line(
+    'Diskon pelunasan hanya diberikan setelah SPP 12 bulan, bangunan, dan pangkal lunas serta seluruh pembayaran diverifikasi. Diskon pelunasan hanya mengurangi SPP dan bangunan. Pangkal tidak mendapat potongan.',
+    { size: 9, muted: true },
+  );
+  pdf.spacer(10);
+  pdf.line('Dokumen ini merupakan rincian tagihan, bukan bukti pelunasan.', { size: 9, muted: true, align: 'center' });
+
+  const bytes = await pdf.save();
   const safeRegNumber = registration.registrationNumber.replace(/[^A-Za-z0-9._-]/g, '_');
-  return new Response(new Uint8Array(pdf), { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="TAGIHAN-${safeRegNumber}.pdf"`, 'Content-Length': String(pdf.byteLength), 'Cache-Control': 'private, no-store, max-age=0', 'X-Content-Type-Options': 'nosniff' } });
+  return new Response(new Uint8Array(bytes), {
+    headers: {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="TAGIHAN-${safeRegNumber}.pdf"`,
+      'Content-Length': String(bytes.byteLength),
+      'Cache-Control': 'private, no-store, max-age=0',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
 }

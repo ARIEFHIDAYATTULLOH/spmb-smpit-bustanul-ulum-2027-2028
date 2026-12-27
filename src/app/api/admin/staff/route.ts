@@ -8,7 +8,7 @@ import { writeAuditLog } from '@/lib/auth/audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-const PermissionSchema = z.array(z.object({ module: z.enum(['DASHBOARD','REGISTRATION','VERIFICATION','SELECTION','RESULTS','REREGISTRATION','FINANCE','REPORTS','USERS','TASKS','AUDIT_LOG']), level: z.enum(['NONE','VIEW','EDIT','APPROVE','MANAGE']) })).max(11).optional();
+const PermissionSchema = z.array(z.object({ module: z.enum(['DASHBOARD','REGISTRATION','VERIFICATION','SELECTION','RESULTS','REREGISTRATION','FINANCE','REPORTS','USERS','TASKS','AUDIT_LOG']), level: z.enum(['NONE','VIEW','EDIT','APPROVE','MANAGE']) })).max(11).refine((items) => new Set(items.map((item) => item.module)).size === items.length, 'Modul izin tidak boleh duplikat.').optional();
 const CreateSchema = z.object({ name: z.string().trim().min(2).max(100), email: z.string().trim().email().max(254), password: z.string().min(12).max(200), role: z.enum(['ADMIN','VERIFIKATOR','PANITIA']), permissions: PermissionSchema });
 
 export async function GET() {
@@ -18,7 +18,7 @@ export async function GET() {
   const session = await getCurrentStaff();
   if (!session || session.user.role !== 'SUPER_ADMIN') return NextResponse.json({ error: 'Hanya Super Administrator yang dapat mengelola akun.' }, { status: 403 });
   const users = await prisma.user.findMany({ orderBy: [{ isActive: 'desc' }, { name: 'asc' }], select: { id: true, name: true, email: true, role: true, isActive: true, createdAt: true, updatedAt: true, modulePermissions: { select: { module: true, level: true } }, sessions: { where: { revokedAt: null, expiresAt: { gt: new Date() } }, select: { id: true, createdAt: true, expiresAt: true, lastSeenAt: true, ipAddress: true, userAgent: true }, orderBy: { createdAt: 'desc' } } } });
-  return NextResponse.json({ users });
+  return NextResponse.json({ users }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
 }
 
 export async function POST(request: NextRequest) {

@@ -7,7 +7,7 @@ import { hashPassword } from '@/lib/auth/crypto';
 import { writeAuditLog } from '@/lib/auth/audit';
 
 export const runtime = 'nodejs';
-const Schema = z.object({ name: z.string().trim().min(2).max(100).optional(), role: z.enum(['ADMIN','VERIFIKATOR','PANITIA']).optional(), isActive: z.boolean().optional(), password: z.string().min(12).max(200).optional(), permissions: z.array(z.object({ module: z.enum(['DASHBOARD','REGISTRATION','VERIFICATION','SELECTION','RESULTS','REREGISTRATION','FINANCE','REPORTS','USERS','TASKS','AUDIT_LOG']), level: z.enum(['NONE','VIEW','EDIT','APPROVE','MANAGE']) })).max(11).optional() }).refine((v) => Object.keys(v).length > 0);
+const Schema = z.object({ name: z.string().trim().min(2).max(100).optional(), role: z.enum(['ADMIN','VERIFIKATOR','PANITIA']).optional(), isActive: z.boolean().optional(), password: z.string().min(12).max(200).optional(), permissions: z.array(z.object({ module: z.enum(['DASHBOARD','REGISTRATION','VERIFICATION','SELECTION','RESULTS','REREGISTRATION','FINANCE','REPORTS','USERS','TASKS','AUDIT_LOG']), level: z.enum(['NONE','VIEW','EDIT','APPROVE','MANAGE']) })).max(11).refine((items) => new Set(items.map((item) => item.module)).size === items.length, 'Modul izin tidak boleh duplikat.').optional() }).refine((v) => Object.keys(v).length > 0);
 export async function PATCH(request: NextRequest, context: { params: Promise<{ userId: string }> }) {
   const prisma = await getDb();
   const permissionDenied = await authorizeApiModule('USERS', 'MANAGE');

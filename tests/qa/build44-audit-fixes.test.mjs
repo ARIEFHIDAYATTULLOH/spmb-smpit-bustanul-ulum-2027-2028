@@ -58,3 +58,32 @@ test('health endpoint wraps getDb() inside try/catch and receipt header is prope
   assert.match(login, /ip !== 'unknown'/);
   assert.match(login, /DUMMY_PASSWORD_HASH/);
 });
+
+test('PDF routes use Workers-native pdf-lib without pdfkit, sensitive routes set no-store, and staff permissions reject duplicates', () => {
+  const pkg = JSON.parse(read('package.json'));
+  assert.ok(pkg.dependencies['pdf-lib']);
+  assert.equal(pkg.dependencies.pdfkit, undefined);
+
+  for (const rel of [
+    'src/app/api/admin/finance/assessment/[registrationNumber]/invoice/route.ts',
+    'src/app/api/admin/finance/payments/[paymentId]/receipt/route.ts',
+    'src/app/api/admin/dashboard/export/pdf/route.ts',
+  ]) {
+    const src = read(rel);
+    assert.match(src, /SimplePdfBuilder/);
+    assert.doesNotMatch(src, /pdfkit/);
+  }
+
+  for (const rel of [
+    'src/app/api/registrations/route.ts',
+    'src/app/api/public/selection-result/route.ts',
+    'src/app/api/public/re-registration/route.ts',
+    'src/app/api/admin/security/sessions/route.ts',
+    'src/app/api/admin/staff/route.ts',
+  ]) {
+    assert.match(read(rel), /private, no-store, max-age=0/);
+  }
+
+  assert.match(read('src/app/api/admin/staff/route.ts'), /Modul izin tidak boleh duplikat/);
+  assert.match(read('src/app/api/admin/staff/[userId]/route.ts'), /Modul izin tidak boleh duplikat/);
+});
