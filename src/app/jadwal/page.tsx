@@ -8,8 +8,13 @@ export const metadata: Metadata = { title: 'Jadwal SPMB | SMP IT Bustanul Ulum',
 const statusLabel: Record<string,string> = { DRAFT:'Draf', SCHEDULED:'Dijadwalkan', OPEN:'Dibuka', CLOSED:'Ditutup', ARCHIVED:'Diarsipkan' };
 const dateLabel = (value:Date|null) => value ? value.toLocaleString('id-ID',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})+' WIB' : 'Belum ditetapkan';
 export default async function SchedulePage() {
-  const prisma = await getDb();
-  const year = await prisma.academicYear.findFirst({ where:{isActive:true}, include:{waves:{where:{status:{not:'ARCHIVED'}},orderBy:[{sortOrder:'asc'},{startsAt:'asc'}]}} });
+  let year = null;
+  try {
+    const prisma = await getDb();
+    year = await prisma.academicYear.findFirst({ where:{isActive:true}, include:{waves:{where:{status:{not:'ARCHIVED'}},orderBy:[{sortOrder:'asc'},{startsAt:'asc'}]}} });
+  } catch (error) {
+    console.error('[SPMB][Schedule] query failed:', error);
+  }
   return <PublicShell>
     <PageIntro eyebrow="WAKTU PENDAFTARAN" title={`Jadwal SPMB${year?.code ? ` ${year.code}` : ''}.`} description="Jadwal dan gelombang pendaftaran mengikuti konfigurasi resmi yang ditetapkan administrator sekolah." />
     <main className="mx-auto max-w-5xl px-5 py-14">

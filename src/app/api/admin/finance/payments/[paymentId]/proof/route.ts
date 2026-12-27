@@ -57,8 +57,8 @@ export async function POST(
     );
   }
 
-  const form = await request.formData();
-  const file = form.get('file');
+  const form = await request.formData().catch(() => null);
+  const file = form?.get('file');
 
   if (!(file instanceof File)) {
     return NextResponse.json(

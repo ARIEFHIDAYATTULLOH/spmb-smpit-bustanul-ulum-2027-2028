@@ -1,24 +1,43 @@
+import { cache } from 'react';
 import Link from 'next/link';
 import { GraduationCap } from 'lucide-react';
 import { getDb } from '@/lib/db';
 import { RegistrationCTA, RegistrationStatusProvider } from '@/components/registration-cta';
 import { connection } from 'next/server';
 
-async function getPublicSchoolSettings() {
-  await connection().catch((error) => {
-    console.error("[SPMB][PublicSite] connection() failed:", error);
-    throw error;
-  });
+const getPublicSchoolSettings = cache(async () => {
+  await connection();
+  const fallback = {
+    name: 'SMP IT Bustanul Ulum',
+    shortName: 'SMP IT BUSTANUL ULUM',
+    address: 'Terbanggi Besar',
+    phone: '',
+    email: '',
+  };
 
-  const prisma = await getDb();
-  const rows = await prisma.siteSetting.findMany({ where: { key: { in: ['public.schoolName','public.schoolShortName','public.schoolAddress','public.schoolPhone','public.schoolEmail'] } } }).catch((error) => {
-    console.error("[SPMB][PublicSite] siteSetting query failed:", error);
-    throw error;
-  });
-  const values: Record<string,string> = {};
-  for (const row of rows) values[row.key.replace('public.','')] = typeof row.value === 'string' ? row.value : '';
-  return { name: values.schoolName || 'SMP IT Bustanul Ulum', shortName: values.schoolShortName || 'SMP IT BUSTANUL ULUM', address: values.schoolAddress || 'Terbanggi Besar', phone: values.schoolPhone || '', email: values.schoolEmail || '' };
-}
+  try {
+    const prisma = await getDb();
+    const rows = await prisma.siteSetting.findMany({
+      where: {
+        key: {
+          in: ['public.schoolName', 'public.schoolShortName', 'public.schoolAddress', 'public.schoolPhone', 'public.schoolEmail'],
+        },
+      },
+    });
+    const values: Record<string, string> = {};
+    for (const row of rows) values[row.key.replace('public.', '')] = typeof row.value === 'string' ? row.value : '';
+    return {
+      name: values.schoolName || fallback.name,
+      shortName: values.schoolShortName || fallback.shortName,
+      address: values.schoolAddress || fallback.address,
+      phone: values.schoolPhone || '',
+      email: values.schoolEmail || '',
+    };
+  } catch (error) {
+    console.error('[SPMB][PublicSite] using fallback school settings:', error);
+    return fallback;
+  }
+});
 
 const navItems = [
   { href: '/profil', label: 'Profil Sekolah' },

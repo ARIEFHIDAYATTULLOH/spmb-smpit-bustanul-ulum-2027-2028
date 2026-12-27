@@ -77,5 +77,5 @@ export async function GET(request: NextRequest) {
     paymentSummary, wavesSummary: waveData, monthlyRegistrations: months,
     recentRegistrations: recentRegistrations.map((r) => ({ ...r, submittedAt: r.submittedAt.toISOString() })),
     recentPayments: paymentRecent.map((p) => ({ amount: Number(p.amount), component: p.component, status: p.status, paidAt: p.paidAt.toISOString(), receiptNumber: p.receiptNumber, registrationNumber: p.registration.registrationNumber, applicantName: p.registration.applicant.fullName })),
-  });
+  }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
 }

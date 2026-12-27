@@ -8,7 +8,7 @@ import { writeAuditLog } from '@/lib/auth/audit';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const DUMMY_PASSWORD_HASH = `scrypt$16384$8$1$${'0'.repeat(32)}$${'0'.repeat(128)}`;
+const DUMMY_PASSWORD_HASH = `pbkdf2$sha256$100000$${'0'.repeat(32)}$${'0'.repeat(64)}`;
 
 const LoginSchema = z.object({
   email: z.string().trim().email().max(254),

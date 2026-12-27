@@ -8,8 +8,13 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Persyaratan Pendaftaran | SPMB SMP IT Bustanul Ulum', description: 'Informasi dokumen dan persyaratan pendaftaran SPMB.' };
 const icons = [IdCard,FileCheck2,ImageIcon,School,FileText];
 export default async function RequirementsPage() {
-  const prisma = await getDb();
-  const year = await prisma.academicYear.findFirst({where:{isActive:true},include:{documentRequirements:{where:{isActive:true},orderBy:{sortOrder:'asc'}}}});
+  let year = null;
+  try {
+    const prisma = await getDb();
+    year = await prisma.academicYear.findFirst({where:{isActive:true},include:{documentRequirements:{where:{isActive:true},orderBy:{sortOrder:'asc'}}}});
+  } catch (error) {
+    console.error('[SPMB][Requirements] query failed:', error);
+  }
   const docs = year?.documentRequirements ?? [];
   return <PublicShell>
     <PageIntro eyebrow="PERSIAPAN PENDAFTARAN" title="Siapkan data dan dokumen calon murid." description={year?.code ? `Persyaratan dokumen untuk SPMB Tahun Pelajaran ${year.code}.` : 'Persyaratan dokumen pendaftaran SPMB.'} />

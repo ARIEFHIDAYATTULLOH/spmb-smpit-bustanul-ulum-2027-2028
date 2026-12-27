@@ -48,7 +48,13 @@ export const getDb = cache(async (): Promise<PrismaClient> => {
     throw new Error('Koneksi database belum dikonfigurasi.');
   }
 
-  const adapter = new PrismaPg({ connectionString, maxUses: 1 });
+  // Cloudflare Workers enforces at most 6 simultaneous outgoing connections per invocation.
+  // Cap the request-scoped pool at 4 so parallel Promise.all queries queue safely without hitting socket limits.
+  const adapter = new PrismaPg({
+    connectionString,
+    max: 4,
+    idleTimeoutMillis: 1000,
+  });
   const client = new PrismaClient({ adapter });
 
   if (requestKey) {
