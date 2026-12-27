@@ -11,7 +11,7 @@ export default async function SchedulePage() {
   const prisma = await getDb();
   const year = await prisma.academicYear.findFirst({ where:{isActive:true}, include:{waves:{where:{status:{not:'ARCHIVED'}},orderBy:[{sortOrder:'asc'},{startsAt:'asc'}]}} });
   return <PublicShell>
-    <PageIntro eyebrow="WAKTU PENDAFTARAN" title={`Jadwal SPMB ${year?.code ?? '2027/2028'}.`} description="Jadwal dan gelombang pendaftaran mengikuti konfigurasi resmi yang ditetapkan administrator sekolah." />
+    <PageIntro eyebrow="WAKTU PENDAFTARAN" title={`Jadwal SPMB${year?.code ? ` ${year.code}` : ''}.`} description="Jadwal dan gelombang pendaftaran mengikuti konfigurasi resmi yang ditetapkan administrator sekolah." />
     <main className="mx-auto max-w-5xl px-5 py-14">
       <div className="rounded-3xl border border-[#e1e6dd] bg-white p-7 sm:p-10">
         <div className="flex items-center gap-3"><CalendarDays className="text-[#9a7c38]" size={25}/><h2 className="text-2xl font-semibold text-[#17382f]">Gelombang pendaftaran</h2></div>

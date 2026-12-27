@@ -68,7 +68,7 @@ export async function PublicFooter() {
         <div>
           <p className="font-semibold text-[#17382f]">{school.name}</p>
           <p className="mt-1">{school.address || 'Terbanggi Besar'}</p>
-          {(school.phone || school.email) && <p className="mt-1">{[school.phone, school.email].filter(Boolean).join(' Ã‚Â· ')}</p>}
+          {(school.phone || school.email) && <p className="mt-1">{[school.phone, school.email].filter(Boolean).join(' · ')}</p>}
         </div>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           <Link href="/profil" className="hover:text-[#17382f]">Profil</Link>

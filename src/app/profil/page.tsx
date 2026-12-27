@@ -3,7 +3,7 @@ import { BookOpen, Heart, ShieldCheck, Target } from 'lucide-react';
 import { PageIntro, PublicShell } from '@/components/public-site';
 
 export const metadata: Metadata = {
-  title: 'Profil Sekolah | SPMB SMP IT Bustanul Ulum 2027/2028',
+  title: 'Profil Sekolah | SPMB SMP IT Bustanul Ulum',
   description: 'Profil dan nilai pendidikan SMP IT Bustanul Ulum.',
 };
 

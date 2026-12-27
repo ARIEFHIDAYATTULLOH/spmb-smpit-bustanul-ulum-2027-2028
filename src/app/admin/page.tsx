@@ -42,7 +42,7 @@ export default function AdminLoginPage() {
         <div className="mt-5 text-center">
           <p className="text-xs font-bold uppercase tracking-[.22em] text-[#a1843e]">SMP IT Bustanul Ulum</p>
           <h1 className="mt-2 text-2xl font-semibold text-[#17382f]">Portal Panitia</h1>
-          <p className="mt-2 text-sm leading-6 text-[#68756f]">Masuk menggunakan akun resmi panitia SPMB 2027/2028.</p>
+          <p className="mt-2 text-sm leading-6 text-[#68756f]">Masuk menggunakan akun resmi panitia SPMB SMP IT Bustanul Ulum.</p>
         </div>
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-4">

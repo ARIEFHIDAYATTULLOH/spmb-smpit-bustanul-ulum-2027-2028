@@ -1,4 +1,5 @@
 import { requireStaff } from '@/lib/auth/authorization';
+import { getActiveAcademicYearCode } from '@/lib/academic-year';
 import SignOutButton from './sign-out-button';
 import Link from 'next/link';
 import DashboardAnalytics from './analytics';
@@ -14,14 +15,14 @@ const roleLabels: Record<string, string> = {
 };
 
 export default async function AdminDashboardPage() {
-  const user = await requireStaff();
+  const [user, academicYearCode] = await Promise.all([requireStaff(), getActiveAcademicYearCode()]);
 
   return (
     <main className="min-h-screen bg-[#f3f6f1]">
       <header className="border-b border-[#e1e7de] bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[.18em] text-[#a1843e]">SPMB 2027/2028</p>
+            <p className="text-xs font-bold uppercase tracking-[.18em] text-[#a1843e]">SPMB {academicYearCode}</p>
             <h1 className="mt-1 text-lg font-semibold text-[#17382f]">Dashboard Panitia</h1>
           </div>
           <SignOutButton />

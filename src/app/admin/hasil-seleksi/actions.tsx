@@ -3,11 +3,11 @@ import { useState } from 'react';
 
 type Candidate = { id: string; registrationNumber: string; name: string; nisn: string | null; wave: string; score: string | null; complete: boolean; result: string | null };
 const resultLabels: Record<string, string> = { ACCEPTED: 'Diterima', WAITLISTED: 'Cadangan', NOT_ACCEPTED: 'Tidak diterima' };
-export default function ResultActions({ candidates, canPublish }: { candidates: Candidate[]; canPublish: boolean }) {
+export default function ResultActions({ candidates, canPublish, academicYearCode }: { candidates: Candidate[]; canPublish: boolean; academicYearCode: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState('');
-  const [title, setTitle] = useState('Pengumuman Hasil Seleksi SPMB 2027/2028');
-  const [content, setContent] = useState('Hasil seleksi penerimaan murid baru SMP IT Bustanul Ulum tahun pelajaran 2027/2028 telah diterbitkan. Calon murid dapat memeriksa hasil secara mandiri melalui halaman Cek Hasil Seleksi dengan memasukkan nomor pendaftaran dan NISN.');
+  const [title, setTitle] = useState(`Pengumuman Hasil Seleksi SPMB ${academicYearCode}`);
+  const [content, setContent] = useState(`Hasil seleksi penerimaan murid baru SMP IT Bustanul Ulum tahun pelajaran ${academicYearCode} telah diterbitkan. Calon murid dapat memeriksa hasil secara mandiri melalui halaman Cek Hasil Seleksi dengan memasukkan nomor pendaftaran dan NISN.`);
   async function decide(candidate: Candidate, status: string) {
     if (!candidate.complete) { setMessage(`Penilaian ${candidate.name} belum lengkap.`); return; }
     if (!confirm(`Tetapkan hasil ${candidate.name} sebagai "${resultLabels[status]}"?`)) return;

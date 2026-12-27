@@ -2,6 +2,9 @@ import Link from 'next/link';
 import { ArrowRight, BookOpen, CheckCircle2, GraduationCap, HeartHandshake, ShieldCheck, Sparkles } from 'lucide-react';
 import { PublicShell } from '@/components/public-site';
 import { RegistrationCTA } from '@/components/registration-cta';
+import { getActiveAcademicYearCode } from '@/lib/academic-year';
+
+export const dynamic = 'force-dynamic';
 
 const values = [
   { letter: 'R', title: 'Religius', desc: 'Menumbuhkan keimanan, ibadah, dan akhlak mulia.' },
@@ -11,7 +14,8 @@ const values = [
   { letter: 'H', title: 'Handal', desc: 'Mengembangkan kompetensi dan prestasi.' },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const academicYearCode = await getActiveAcademicYearCode();
   return (
     <PublicShell>
       <main className="overflow-hidden">
@@ -20,7 +24,7 @@ export default function Home() {
           <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 md:grid-cols-[1.1fr_.9fr] md:py-24 lg:px-8">
             <div>
               <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-[#d4b96f]/40 bg-white/5 px-4 py-2 text-xs font-semibold tracking-[.16em] text-[#e4cb8a]"><Sparkles size={14}/> PENERIMAAN MURID BARU</div>
-              <p className="mb-3 text-sm font-semibold uppercase tracking-[.28em] text-white/55">Tahun Pelajaran 2027/2028</p>
+              <p className="mb-3 text-sm font-semibold uppercase tracking-[.28em] text-white/55">Tahun Pelajaran {academicYearCode}</p>
               <h1 className="max-w-2xl text-5xl leading-[1.08] font-semibold tracking-tight sm:text-6xl lg:text-7xl">Tumbuh dalam iman.<br/><span className="text-[#d8bd76]">Unggul dalam</span><br/>masa depan.</h1>
               <p className="mt-7 max-w-xl text-base leading-8 text-white/70">Bersama SMP IT Bustanul Ulum, bangun karakter Islami, kemandirian, dan prestasi untuk melangkah lebih jauh.</p>
               <div className="mt-9 flex flex-wrap gap-3"><RegistrationCTA variant="hero" /><Link href="/profil" className="rounded-full border border-white/25 px-7 py-4 text-sm font-semibold text-white transition hover:bg-white/10">Kenali Sekolah</Link></div>
@@ -31,7 +35,7 @@ export default function Home() {
               <div className="relative overflow-hidden rounded-[2rem] border border-white/15 bg-gradient-to-br from-[#145c49] to-[#062c25] p-7 shadow-2xl shadow-black/30">
                 <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full border border-[#d8bd76]/20"/>
                 <div className="relative flex aspect-[4/5] flex-col justify-between rounded-[1.4rem] border border-[#d5b96e]/30 bg-white/[0.04] p-7">
-                  <div className="flex items-center justify-between"><span className="text-[10px] tracking-[.25em] text-[#e4cb8a]">SPMB â€¢ 2027/2028</span><BookOpen size={20} className="text-[#d8bd76]"/></div>
+                  <div className="flex items-center justify-between"><span className="text-[10px] tracking-[.25em] text-[#e4cb8a]">SPMB • {academicYearCode}</span><BookOpen size={20} className="text-[#d8bd76]"/></div>
                   <div className="text-center"><div className="mx-auto mb-5 flex h-24 w-24 items-center justify-center rounded-full border border-[#d8bd76]/50 bg-[#d8bd76]/10"><GraduationCap size={48} className="text-[#e3ca89]"/></div><p className="text-xs tracking-[.35em] text-white/55">SMP ISLAM TERPADU</p><h2 className="mt-3 text-3xl font-semibold leading-tight">Bustanul<br/>Ulum</h2><div className="mx-auto mt-5 h-px w-16 bg-[#d8bd76]"/><p className="mt-5 text-xs leading-6 text-white/65">Membentuk generasi berakhlak,<br/>berilmu, dan berdaya.</p></div>
                   <div className="flex items-center justify-between text-[10px] tracking-[.2em] text-white/45"><span>TERBANGGI BESAR</span><span className="text-[#d8bd76]">RAMAH</span></div>
                 </div>

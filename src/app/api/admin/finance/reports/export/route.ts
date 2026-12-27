@@ -63,9 +63,10 @@ export async function GET(request: NextRequest) {
     sheet.autoFilter = { from: 'A1', to: `${String.fromCharCode(64 + sheet.columnCount)}1` };
   };
 
+  const activeYear = await prisma.academicYear.findFirst({ where: { isActive: true }, select: { code: true } });
   const summary = workbook.addWorksheet('Ringkasan');
   summary.addRows([
-    ['LAPORAN KEUANGAN SPMB 2027/2028'],
+    [`LAPORAN KEUANGAN SPMB${activeYear?.code ? ` ${activeYear.code}` : ''}`],
     ['Periode', `${range.fromText} s.d. ${range.toText} (Asia/Jakarta)`],
     ['Dibuat pada', new Date().toISOString()],
     ['Catatan', 'Penerimaan bersih berasal dari ledger. Pembayaran pending/ditolak bukan pemasukan.'],

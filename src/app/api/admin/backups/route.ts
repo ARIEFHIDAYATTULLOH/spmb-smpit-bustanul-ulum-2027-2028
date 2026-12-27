@@ -1,30 +1,163 @@
 import { authorizeApiModule } from '@/lib/auth/module-permissions';
-import { NextResponse } from 'next/server';
-import { getDb } from '@/lib/db';
+import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentStaff } from '@/lib/auth/session';
 import { writeAuditLog } from '@/lib/auth/audit';
+import {
+  buildDataSnapshot,
+  downloadR2Backup,
+  isValidBackupKey,
+  listR2Backups,
+  saveSnapshotToR2,
+} from '@/lib/backup/snapshot';
+import { z } from 'zod';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+const CreateBackupSchema = z
+  .object({
+    academicYearId: z.string().min(1).max(64).optional(),
+  })
+  .optional();
+
 // Export excludes credentials, sessions, password-reset tokens, registration access tokens,
-// Google Drive file identifiers, and binary file contents. This is a data snapshot, not a full DB restore image.
-export async function GET() {
-  const prisma = await getDb();
+// storage secrets, and binary file contents. This is a data snapshot, not a full DB restore image.
+export async function GET(request: NextRequest) {
   const permissionDenied = await authorizeApiModule('USERS', 'MANAGE');
   if (permissionDenied) return permissionDenied;
   const session = await getCurrentStaff();
-  if (!session || session.user.role !== 'SUPER_ADMIN') return NextResponse.json({ error: 'Backup hanya dapat diakses Super Administrator.' }, { status: 403 });
-  const [academicYears, waves, applicants, parents, previousSchools, registrations, documents, requirements, selectionComponents, selectionScores, selectionResults, announcements, reRegistrations, occupationLevels, feeTariffs, specialDiscountPolicies, settlementDiscountPolicies, feeProfiles, feeAssessments, payments, sppPeriods, siteSettings] = await Promise.all([
-    prisma.academicYear.findMany(), prisma.registrationWave.findMany(), prisma.applicant.findMany(), prisma.applicantParent.findMany(), prisma.previousSchool.findMany(), prisma.registration.findMany(),
-    prisma.applicantDocument.findMany({ select: { id: true, registrationId: true, type: true, originalName: true, mimeType: true, sizeBytes: true, status: true, reviewerId: true, reviewNotes: true, uploadedAt: true, reviewedAt: true, archivedAt: true, archivedById: true, archiveReason: true, requirementId: true } }),
-    prisma.documentRequirement.findMany(), prisma.selectionComponent.findMany(), prisma.selectionScore.findMany(), prisma.selectionResult.findMany(), prisma.announcement.findMany(), prisma.reRegistration.findMany(),
-    prisma.occupationLevel.findMany(), prisma.feeTariff.findMany(), prisma.specialDiscountPolicy.findMany(), prisma.settlementDiscountPolicy.findMany(), prisma.applicantFeeProfile.findMany(), prisma.feeAssessment.findMany(),
-    prisma.paymentTransaction.findMany({ select: { id: true, registrationId: true, component: true, amount: true, method: true, reference: true, notes: true, status: true, paidAt: true, verifiedAt: true, verifiedById: true, rejectionReason: true, createdAt: true, updatedAt: true } }),
-    prisma.paymentSppPeriod.findMany(), prisma.siteSetting.findMany({ where: { key: { in: ['public.schoolName','public.schoolShortName','public.schoolAddress','public.schoolPhone','public.schoolEmail','public.website','public.headmasterName','public.publicNotice'] } } }),
-  ]);
-  const snapshot = { format: 'SPMB-SMPIT-BUSTANUL-ULUM-DATA-SNAPSHOT', version: 1, createdAt: new Date().toISOString(), createdBy: { name: session.user.name, email: session.user.email }, warning: 'Snapshot data aplikasi. Tidak memuat file biner Google Drive, kredensial, hash kata sandi, sesi, token akses, atau token reset. Pemulihan harus dilakukan melalui prosedur DBA pada database uji terlebih dahulu.', data: { academicYears, waves, applicants, parents, previousSchools, registrations, documents, requirements, selectionComponents, selectionScores, selectionResults, announcements, reRegistrations, occupationLevels, feeTariffs, specialDiscountPolicies, settlementDiscountPolicies, feeProfiles, feeAssessments, payments, sppPeriods, siteSettings } };
-  await writeAuditLog({ actorId: session.user.id, action: 'DATA_BACKUP_EXPORTED', entityType: 'DataBackup', afterData: { format: snapshot.format, version: snapshot.version, registrationCount: registrations.length, documentMetadataCount: documents.length } });
+  if (!session || session.user.role !== 'SUPER_ADMIN') {
+    return NextResponse.json({ error: 'Backup hanya dapat diakses Super Administrator.' }, { status: 403 });
+  }
+
+  const mode = request.nextUrl.searchParams.get('mode');
+  const downloadKey = request.nextUrl.searchParams.get('downloadKey');
+
+  if (mode === 'list') {
+    try {
+      const backups = await listR2Backups(50);
+      return NextResponse.json(
+        { backups, storageAvailable: true },
+        { headers: { 'Cache-Control': 'private, no-store, max-age=0' } },
+      );
+    } catch {
+      return NextResponse.json(
+        {
+          backups: [],
+          storageAvailable: false,
+          note: 'Binding Cloudflare R2 SPMB_STORAGE belum aktif pada lingkungan ini.',
+        },
+        { headers: { 'Cache-Control': 'private, no-store, max-age=0' } },
+      );
+    }
+  }
+
+  if (downloadKey) {
+    if (!isValidBackupKey(downloadKey)) {
+      return NextResponse.json({ error: 'Kunci arsip backup tidak valid.' }, { status: 400 });
+    }
+    try {
+      const result = await downloadR2Backup(downloadKey);
+      if (!result) {
+        return NextResponse.json({ error: 'File backup tidak ditemukan di Cloudflare R2.' }, { status: 404 });
+      }
+      const fileName = downloadKey.split('/').pop() || 'spmb-backup.json';
+      await writeAuditLog({
+        actorId: session.user.id,
+        action: 'DATA_BACKUP_DOWNLOADED_FROM_R2',
+        entityType: 'DataBackup',
+        afterData: { key: downloadKey, sizeBytes: result.sizeBytes },
+      });
+      return new Response(new Uint8Array(result.bytes), {
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Disposition': `attachment; filename="${fileName}"`,
+          'Content-Length': String(result.sizeBytes),
+          'Cache-Control': 'private, no-store, max-age=0',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    } catch {
+      return NextResponse.json({ error: 'Gagal mengunduh arsip backup dari Cloudflare R2.' }, { status: 503 });
+    }
+  }
+
+  const academicYearId = request.nextUrl.searchParams.get('academicYearId') || undefined;
+  const snapshot = await buildDataSnapshot({
+    createdBy: { name: session.user.name, email: session.user.email },
+    academicYearId,
+    reason: 'MANUAL_DOWNLOAD',
+  });
+  await writeAuditLog({
+    actorId: session.user.id,
+    action: 'DATA_BACKUP_EXPORTED',
+    entityType: 'DataBackup',
+    afterData: {
+      format: snapshot.format,
+      version: snapshot.version,
+      scope: snapshot.scope,
+      academicYearCode: snapshot.academicYearCode,
+      registrationCount: snapshot.data.registrations.length,
+      documentMetadataCount: snapshot.data.documents.length,
+    },
+  });
   const body = JSON.stringify(snapshot, null, 2);
-  return new Response(body, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="spmb-data-backup-${new Date().toISOString().slice(0,10)}.json"`, 'Cache-Control': 'private, no-store, max-age=0', 'X-Content-Type-Options': 'nosniff' } });
+  const yearSuffix = snapshot.academicYearCode ? `-${snapshot.academicYearCode.replace(/[^0-9A-Za-z]+/g, '-')}` : '';
+  return new Response(body, {
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Disposition': `attachment; filename="spmb-data-backup${yearSuffix}-${new Date().toISOString().slice(0, 10)}.json"`,
+      'Cache-Control': 'private, no-store, max-age=0',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
+export async function POST(request: NextRequest) {
+  const permissionDenied = await authorizeApiModule('USERS', 'MANAGE');
+  if (permissionDenied) return permissionDenied;
+  const session = await getCurrentStaff();
+  if (!session || session.user.role !== 'SUPER_ADMIN') {
+    return NextResponse.json({ error: 'Backup hanya dapat diakses Super Administrator.' }, { status: 403 });
+  }
+
+  const parsed = CreateBackupSchema.safeParse(await request.json().catch(() => undefined));
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'Parameter backup tidak valid.' }, { status: 400 });
+  }
+
+  const snapshot = await buildDataSnapshot({
+    createdBy: { name: session.user.name, email: session.user.email },
+    academicYearId: parsed.data?.academicYearId,
+    reason: 'MANUAL_ARCHIVE_R2',
+  });
+
+  try {
+    const saved = await saveSnapshotToR2({
+      snapshot,
+      category: 'manual',
+      yearCode: snapshot.academicYearCode,
+    });
+    await writeAuditLog({
+      actorId: session.user.id,
+      action: 'DATA_BACKUP_ARCHIVED_TO_R2',
+      entityType: 'DataBackup',
+      afterData: {
+        key: saved.key,
+        sizeBytes: saved.sizeBytes,
+        scope: snapshot.scope,
+        academicYearCode: snapshot.academicYearCode,
+        registrationCount: snapshot.data.registrations.length,
+      },
+    });
+    return NextResponse.json(
+      { ok: true, backup: saved },
+      { status: 201, headers: { 'Cache-Control': 'private, no-store, max-age=0' } },
+    );
+  } catch {
+    return NextResponse.json(
+      { error: 'Gagal menyimpan snapshot ke Cloudflare R2. Pastikan binding SPMB_STORAGE aktif.' },
+      { status: 503 },
+    );
+  }
 }

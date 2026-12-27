@@ -10,13 +10,17 @@ export async function GET() {
   try {
     const prisma = await getDb();
     await prisma.$queryRaw`SELECT 1`;
+    const activeYear = await prisma.academicYear.findFirst({
+      where: { isActive: true },
+      select: { code: true },
+    });
 
     return NextResponse.json(
       {
         status: 'ok',
         app: 'spmb-smpit-bustanul-ulum',
-        release: 'BUILD-44',
-        academicYear: '2027/2028',
+        release: 'BUILD-45',
+        academicYear: activeYear?.code ?? null,
         database: 'connected',
         checkedAt,
       },
@@ -27,8 +31,8 @@ export async function GET() {
       {
         status: 'degraded',
         app: 'spmb-smpit-bustanul-ulum',
-        release: 'BUILD-44',
-        academicYear: '2027/2028',
+        release: 'BUILD-45',
+        academicYear: null,
         database: 'unavailable',
         checkedAt,
       },

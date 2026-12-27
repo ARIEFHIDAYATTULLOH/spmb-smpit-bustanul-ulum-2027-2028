@@ -29,7 +29,7 @@ export default function RegistrationPage() {
     address:'', village:'', district:'', regency:'', province:'Lampung', postalCode:'', phone:'', email:'',
   });
   const [parents, setParents] = useState<Parent[]>([emptyParent('FATHER'), emptyParent('MOTHER')]);
-  const [school, setSchool] = useState({ name:'', npsn:'', address:'', graduationYear:'2027', examNumber:'' });
+  const [school, setSchool] = useState({ name:'', npsn:'', address:'', graduationYear: String(new Date().getFullYear()), examNumber:'' });
   const [files, setFiles] = useState<Record<string, File | null>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -177,7 +177,7 @@ export default function RegistrationPage() {
         <Link href="/" className="inline-flex items-center gap-2 text-sm text-[#476157] hover:text-[#073d32]"><ArrowLeft size={16}/> Kembali ke beranda</Link>
         <section className="mt-6 rounded-3xl border border-[#e1e7de] bg-white p-5 shadow-sm sm:p-9">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div><p className="text-xs font-bold tracking-[.2em] text-[#9a7c38]">SPMB {options.academicYear?.code || '2027/2028'}</p><h1 className="mt-2 text-3xl font-semibold text-[#17382f]">Formulir Pendaftaran</h1><p className="mt-2 text-sm text-[#68756f]">Lengkapi data calon murid dengan benar.</p></div>
+            <div><p className="text-xs font-bold tracking-[.2em] text-[#9a7c38]">SPMB{options.academicYear?.code ? ` ${options.academicYear.code}` : ''}</p><h1 className="mt-2 text-3xl font-semibold text-[#17382f]">Formulir Pendaftaran</h1><p className="mt-2 text-sm text-[#68756f]">Lengkapi data calon murid dengan benar.</p></div>
             <span className="rounded-full bg-[#edf0e9] px-4 py-2 text-xs font-bold text-[#0b5946]">Biaya Rp0 · Gratis</span>
           </div>
           <div className="mt-8 grid grid-cols-3 gap-2">
