@@ -18,7 +18,14 @@ type Row = {
   voidReason: string | null;
 };
 
+type YearOption = {
+  id: string;
+  code: string;
+  isActive: boolean;
+};
+
 type Report = {
+  years?: YearOption[];
   totals: {
     verified: number;
     pending: number;
@@ -54,9 +61,11 @@ function getLocalDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-async function fetchReport(from: string, to: string): Promise<ReportResult> {
+async function fetchReport(from: string, to: string, academicYearId: string): Promise<ReportResult> {
+  const qs = new URLSearchParams({ from, to });
+  if (academicYearId) qs.set('academicYearId', academicYearId);
   const response = await fetch(
-    `/api/admin/finance/reports?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    `/api/admin/finance/reports?${qs.toString()}`,
     { cache: 'no-store' }
   );
 
@@ -88,6 +97,8 @@ export default function FinanceReport() {
 
   const [from, setFrom] = useState(getLocalDate(first));
   const [to, setTo] = useState(getLocalDate(today));
+  const [academicYearId, setAcademicYearId] = useState('');
+  const [years, setYears] = useState<YearOption[]>([]);
   const [data, setData] = useState<Report | null>(null);
   const [message, setMessage] = useState(
     'Pilih periode lalu tekan Tampilkan laporan.'
@@ -99,8 +110,9 @@ export default function FinanceReport() {
     setMessage('Memuat laporan...');
 
     try {
-      const result = await fetchReport(from, to);
+      const result = await fetchReport(from, to, academicYearId);
       setData(result.data);
+      if (result.data.years) setYears(result.data.years);
       setMessage(result.message);
     } catch (error) {
       setMessage(
@@ -110,15 +122,16 @@ export default function FinanceReport() {
     } finally {
       setBusy(false);
     }
-  }, [from, to]);
+  }, [from, to, academicYearId]);
 
   useEffect(() => {
     let active = true;
 
-    void fetchReport(from, to)
+    void fetchReport(from, to, academicYearId)
       .then((result) => {
         if (!active) return;
         setData(result.data);
+        if (result.data.years) setYears(result.data.years);
         setMessage(result.message);
       })
       .catch((error: unknown) => {
@@ -135,12 +148,28 @@ export default function FinanceReport() {
     return () => {
       active = false;
     };
-  }, [from, to]);
+  }, [from, to, academicYearId]);
 
   return (
     <div className="space-y-5">
       <section className="rounded-2xl border border-[#e1e7de] bg-white p-5">
-        <div className="grid gap-3 sm:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <label className="text-xs text-[#68756f]">
+            Tahun ajaran
+            <select
+              value={academicYearId}
+              onChange={(e) => setAcademicYearId(e.target.value)}
+              className="mt-1 w-full rounded-lg border px-3 py-2.5 text-sm"
+            >
+              <option value="">Semua tahun ajaran</option>
+              {years.map((year) => (
+                <option key={year.id} value={year.id}>
+                  {year.code}{year.isActive ? ' (Aktif)' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+
           <label className="text-xs text-[#68756f]">
             Dari tanggal
             <input

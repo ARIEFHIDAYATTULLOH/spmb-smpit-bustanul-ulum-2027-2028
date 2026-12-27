@@ -8,9 +8,13 @@ type Site = {
   schoolShortName: string;
   schoolAddress: string;
   schoolPhone: string;
+  schoolWhatsapp: string;
   schoolEmail: string;
   website: string;
   headmasterName: string;
+  schoolLogoUrl: string;
+  schoolVision: string;
+  schoolMission: string;
   publicNotice: string;
 };
 
@@ -90,9 +94,13 @@ const emptySite: Site = {
   schoolShortName: 'SMP IT Bustanul Ulum',
   schoolAddress: '',
   schoolPhone: '',
+  schoolWhatsapp: '',
   schoolEmail: '',
   website: '',
   headmasterName: '',
+  schoolLogoUrl: '',
+  schoolVision: '',
+  schoolMission: '',
   publicNotice: '',
 };
 
@@ -419,10 +427,12 @@ export function SystemConfigManager() {
               ['schoolName', 'Nama resmi sekolah'],
               ['schoolShortName', 'Nama singkat'],
               ['schoolAddress', 'Alamat sekolah'],
-              ['schoolPhone', 'Nomor telepon/WhatsApp'],
+              ['schoolPhone', 'Nomor telepon'],
+              ['schoolWhatsapp', 'Nomor WhatsApp panitia (mis. 0812...)'],
               ['schoolEmail', 'Email resmi'],
               ['website', 'Website sekolah'],
               ['headmasterName', 'Nama kepala sekolah'],
+              ['schoolLogoUrl', 'URL logo sekolah (https://... atau /logo.png)'],
             ] as const
           ).map(([key, title]) => (
             <label key={key}>
@@ -438,11 +448,37 @@ export function SystemConfigManager() {
           ))}
 
           <label className="md:col-span-2">
+            <span className={labelClass}>Visi sekolah (tampil di halaman Profil)</span>
+            <textarea
+              rows={3}
+              className={inputClass}
+              value={site.schoolVision}
+              onChange={(e) =>
+                setSite({ ...site, schoolVision: e.target.value })
+              }
+            />
+          </label>
+
+          <label className="md:col-span-2">
             <span className={labelClass}>
-              Informasi penting untuk pengunjung
+              Misi sekolah (tulis satu poin per baris)
             </span>
             <textarea
               rows={4}
+              className={inputClass}
+              value={site.schoolMission}
+              onChange={(e) =>
+                setSite({ ...site, schoolMission: e.target.value })
+              }
+            />
+          </label>
+
+          <label className="md:col-span-2">
+            <span className={labelClass}>
+              Informasi penting untuk pengunjung (banner beranda)
+            </span>
+            <textarea
+              rows={3}
               className={inputClass}
               value={site.publicNotice}
               onChange={(e) =>

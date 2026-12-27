@@ -9,14 +9,28 @@ import { buildDataSnapshot, saveSnapshotToR2 } from '@/lib/backup/snapshot';
 
 export const dynamic = 'force-dynamic';
 
+const logoUrlSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .default('')
+  .refine(
+    (value) => !value || value.startsWith('/') || /^https:\/\/.+/i.test(value),
+    'URL logo harus kosong, path lokal (/...), atau tautan https:// yang valid.',
+  );
+
 const siteSchema = z.object({
   schoolName: z.string().trim().min(2).max(160),
   schoolShortName: z.string().trim().max(80).default('SMP IT Bustanul Ulum'),
   schoolAddress: z.string().trim().max(500).default(''),
   schoolPhone: z.string().trim().max(40).default(''),
+  schoolWhatsapp: z.string().trim().max(40).default(''),
   schoolEmail: z.string().trim().email().max(254).or(z.literal('')).default(''),
   website: z.string().trim().max(200).default(''),
   headmasterName: z.string().trim().max(120).default(''),
+  schoolLogoUrl: logoUrlSchema,
+  schoolVision: z.string().trim().max(2000).default(''),
+  schoolMission: z.string().trim().max(4000).default(''),
   publicNotice: z.string().trim().max(2000).default(''),
 });
 const yearSchema = z.object({ id: z.string().optional(), code: z.string().trim().regex(/^\d{4}\/\d{4}$/), name: z.string().trim().min(3).max(120), quotaTotal: z.number().int().positive().max(100000).nullable(), isActive: z.boolean() });
@@ -35,7 +49,7 @@ export async function GET(request: NextRequest) {
   if (!session || !canView(session.user.role)) return NextResponse.json({ error: 'Tidak memiliki akses.' }, { status: 403 });
   const requestedYearId = request.nextUrl.searchParams.get('academicYearId');
   const [settings, years] = await Promise.all([
-    prisma.siteSetting.findMany({ where: { key: { in: ['public.schoolName','public.schoolShortName','public.schoolAddress','public.schoolPhone','public.schoolEmail','public.website','public.headmasterName','public.publicNotice'] } } }),
+    prisma.siteSetting.findMany({ where: { key: { in: ['public.schoolName','public.schoolShortName','public.schoolAddress','public.schoolPhone','public.schoolWhatsapp','public.schoolEmail','public.website','public.headmasterName','public.schoolLogoUrl','public.schoolVision','public.schoolMission','public.publicNotice'] } } }),
     prisma.academicYear.findMany({ orderBy: [{ isActive: 'desc' }, { code: 'desc' }], include: { waves: { orderBy: [{ sortOrder: 'asc' }, { startsAt: 'asc' }] }, documentRequirements: { orderBy: [{ sortOrder: 'asc' }, { type: 'asc' }] }, announcements: { orderBy: { createdAt: 'desc' } } } }),
   ]);
   const siteValues: Record<string,string> = {};
@@ -45,7 +59,20 @@ export async function GET(request: NextRequest) {
     ?? years[0]
     ?? null;
   return NextResponse.json({
-    site: { schoolName: siteValues.schoolName ?? 'SMP IT Bustanul Ulum', schoolShortName: siteValues.schoolShortName ?? 'SMP IT Bustanul Ulum', schoolAddress: siteValues.schoolAddress ?? '', schoolPhone: siteValues.schoolPhone ?? '', schoolEmail: siteValues.schoolEmail ?? '', website: siteValues.website ?? '', headmasterName: siteValues.headmasterName ?? '', publicNotice: siteValues.publicNotice ?? '' },
+    site: {
+      schoolName: siteValues.schoolName ?? 'SMP IT Bustanul Ulum',
+      schoolShortName: siteValues.schoolShortName ?? 'SMP IT Bustanul Ulum',
+      schoolAddress: siteValues.schoolAddress ?? '',
+      schoolPhone: siteValues.schoolPhone ?? '',
+      schoolWhatsapp: siteValues.schoolWhatsapp ?? '',
+      schoolEmail: siteValues.schoolEmail ?? '',
+      website: siteValues.website ?? '',
+      headmasterName: siteValues.headmasterName ?? '',
+      schoolLogoUrl: siteValues.schoolLogoUrl ?? '',
+      schoolVision: siteValues.schoolVision ?? '',
+      schoolMission: siteValues.schoolMission ?? '',
+      publicNotice: siteValues.publicNotice ?? '',
+    },
     academicYears: years.map((year) => Object.fromEntries(Object.entries(year).filter(([key]) => !['waves', 'documentRequirements', 'announcements'].includes(key)))),
     academicYear: selectedYear ? { id: selectedYear.id, code: selectedYear.code, name: selectedYear.name, quotaTotal: selectedYear.quotaTotal, isActive: selectedYear.isActive } : null,
     waves: selectedYear?.waves ?? [],

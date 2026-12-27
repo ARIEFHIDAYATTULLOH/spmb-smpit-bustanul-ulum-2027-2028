@@ -38,7 +38,7 @@ test('BUILD 28 legacy activity endpoint also redacts payloads', () => {
 });
 
 test('BUILD 28 audit review UI provides filters, details, and pagination', () => {
-  assert.match(page, /BUILD 28/);
+  assert.match(page, /Audit aktivitas/);
   assert.match(client, /Terapkan filter/);
   assert.match(client, /Data sebelum/);
   assert.match(client, /Data sesudah/);

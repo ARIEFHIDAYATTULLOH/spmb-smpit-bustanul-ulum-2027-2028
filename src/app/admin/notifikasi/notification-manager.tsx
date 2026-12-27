@@ -215,7 +215,7 @@ export default function NotificationManager() {
         <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-[.18em] text-[#a1843e]">
-              BUILD 15 · KOMUNIKASI
+              KOMUNIKASI PENDAFTAR
             </p>
 
             <h1 className="mt-1 text-2xl font-bold text-[#17382f]">

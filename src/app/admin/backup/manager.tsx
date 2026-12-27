@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, CloudUpload, Download, RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, CloudUpload, Download, Eye, RefreshCw, ShieldAlert, ShieldCheck, X } from 'lucide-react';
 
 type BackupItem = {
   key: string;
@@ -10,6 +10,27 @@ type BackupItem = {
   uploadedAt: string;
   category: 'auto-rollover' | 'manual';
   academicYearCode: string | null;
+};
+
+type BackupPreview = {
+  key: string;
+  sizeBytes: number;
+  exportedAt: string | null;
+  reason: string | null;
+  academicYearCode: string | null;
+  createdBy: string | null;
+  counts: {
+    academicYears: number;
+    waves: number;
+    registrations: number;
+    documents: number;
+    selectionResults: number;
+    reRegistrations: number;
+    paymentTransactions: number;
+    announcements: number;
+  };
+  registrationStatuses: Record<string, number>;
+  verifiedRevenue: number;
 };
 
 function formatBytes(bytes: number): string {
@@ -46,6 +67,7 @@ export default function BackupManager() {
   const [storageAvailable, setStorageAvailable] = useState(true);
   const [storageNote, setStorageNote] = useState('');
   const [loadingList, setLoadingList] = useState(true);
+  const [preview, setPreview] = useState<BackupPreview | null>(null);
 
   const loadBackups = useCallback(async () => {
     setLoadingList(true);
@@ -162,6 +184,26 @@ export default function BackupManager() {
     }
   }
 
+  async function previewArchived(key: string) {
+    setBusy(`preview:${key}`);
+    setMessage('');
+    try {
+      const r = await fetch(`/api/admin/backups?previewKey=${encodeURIComponent(key)}`, {
+        cache: 'no-store',
+      });
+      const data = (await r.json().catch(() => ({}))) as BackupPreview & { error?: string };
+      if (!r.ok) {
+        setMessage(data.error || 'Gagal memuat pratinjau arsip.');
+        return;
+      }
+      setPreview(data);
+    } catch {
+      setMessage('Gagal memuat pratinjau arsip.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <main className="min-h-screen bg-[#f3f6f1] px-4 py-8">
       <div className="mx-auto max-w-4xl space-y-6">
@@ -175,7 +217,7 @@ export default function BackupManager() {
           </p>
           <h1 className="mt-2 text-2xl font-bold text-[#17382f]">Backup Data SPMB</h1>
           <p className="mt-2 text-sm leading-6 text-[#68756f]">
-            Saat tahun ajaran baru diaktifkan di menu Pengaturan, data tahun ajaran sebelumnya akan otomatis diarsipkan sebagai snapshot JSON ke Cloudflare R2 (gratis hingga 10 GB). Anda juga dapat membuat dan mengunduh snapshot kapan saja.
+            Saat tahun ajaran baru diaktifkan di menu Pengaturan, data tahun ajaran sebelumnya akan otomatis diarsipkan sebagai snapshot JSON ke Cloudflare R2 (gratis hingga 10 GB). Anda juga dapat membuat, meninjau ringkasan, dan mengunduh snapshot kapan saja.
           </p>
 
           <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
@@ -224,6 +266,70 @@ export default function BackupManager() {
             </p>
           )}
         </section>
+
+        {preview && (
+          <section className="rounded-3xl border border-emerald-200 bg-white p-6 shadow-sm sm:p-7">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[.16em] text-[#a1843e]">
+                  PRATINJAU ARSIP R2
+                </p>
+                <h2 className="mt-1 text-lg font-bold text-[#17382f]">
+                  {preview.academicYearCode ? `Tahun Pelajaran ${preview.academicYearCode}` : 'Snapshot Lengkap'}
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  {preview.key} · {formatBytes(preview.sizeBytes)}
+                  {preview.exportedAt ? ` · Diekspor ${new Date(preview.exportedAt).toLocaleString('id-ID')}` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Tutup pratinjau"
+                onClick={() => setPreview(null)}
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-xl bg-[#f3f6f1] p-3.5">
+                <p className="text-xs text-[#68756f]">Total Pendaftar</p>
+                <p className="mt-1 text-xl font-bold text-[#17382f]">{preview.counts.registrations}</p>
+              </div>
+              <div className="rounded-xl bg-[#f3f6f1] p-3.5">
+                <p className="text-xs text-[#68756f]">Dokumen Terdata</p>
+                <p className="mt-1 text-xl font-bold text-[#17382f]">{preview.counts.documents}</p>
+              </div>
+              <div className="rounded-xl bg-[#f3f6f1] p-3.5">
+                <p className="text-xs text-[#68756f]">Daftar Ulang</p>
+                <p className="mt-1 text-xl font-bold text-[#17382f]">{preview.counts.reRegistrations}</p>
+              </div>
+              <div className="rounded-xl bg-[#f3f6f1] p-3.5">
+                <p className="text-xs text-[#68756f]">Penerimaan Terverifikasi</p>
+                <p className="mt-1 text-base font-bold text-emerald-800">
+                  Rp {Number(preview.verifiedRevenue || 0).toLocaleString('id-ID')}
+                </p>
+              </div>
+            </div>
+
+            {Object.keys(preview.registrationStatuses).length > 0 && (
+              <div className="mt-4">
+                <p className="text-xs font-semibold text-[#52635a]">Ringkasan status pendaftaran</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {Object.entries(preview.registrationStatuses).map(([status, count]) => (
+                    <span
+                      key={status}
+                      className="rounded-full border border-[#dce4dc] bg-white px-3 py-1 text-xs font-medium text-[#17382f]"
+                    >
+                      {status}: <strong>{count}</strong>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+        )}
 
         <section className="rounded-3xl border border-[#e1e7de] bg-white p-6 sm:p-8">
           <div className="flex items-center justify-between gap-3">
@@ -283,15 +389,26 @@ export default function BackupManager() {
                       {new Date(item.uploadedAt).toLocaleString('id-ID')}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    disabled={busy !== null}
-                    onClick={() => void downloadArchived(item.key)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#073d32] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
-                  >
-                    <Download size={14} />
-                    {busy === item.key ? 'Mengunduh...' : 'Unduh'}
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={busy !== null}
+                      onClick={() => void previewArchived(item.key)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#073d32] bg-white px-3 py-2 text-xs font-semibold text-[#073d32] disabled:opacity-50"
+                    >
+                      <Eye size={14} />
+                      {busy === `preview:${item.key}` ? 'Memuat...' : 'Pratinjau'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy !== null}
+                      onClick={() => void downloadArchived(item.key)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#073d32] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                    >
+                      <Download size={14} />
+                      {busy === item.key ? 'Mengunduh...' : 'Unduh'}
+                    </button>
+                  </div>
                 </div>
               ))
             )}

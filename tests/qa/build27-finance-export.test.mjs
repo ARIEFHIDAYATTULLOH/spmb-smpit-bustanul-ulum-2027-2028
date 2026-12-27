@@ -36,5 +36,5 @@ test('BUILD 27 export uses ExcelJS already declared by project', () => {
 test('BUILD 27 report UI exposes date-filtered Excel export', () => {
   assert.match(client, /Unduh Excel/);
   assert.match(client, /reports\/export\?from=/);
-  assert.match(page, /BUILD 27/);
+  assert.match(page, /Laporan keuangan/);
 });

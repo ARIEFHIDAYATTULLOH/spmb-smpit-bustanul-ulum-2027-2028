@@ -14,8 +14,133 @@ const roleLabels: Record<string, string> = {
   PANITIA: 'Panitia',
 };
 
+type ModuleCard = {
+  category: string;
+  title: string;
+  description: string;
+  href: string;
+  cta: string;
+  roles: string[];
+};
+
+const MODULE_CARDS: ModuleCard[] = [
+  {
+    category: 'VERIFIKASI',
+    title: 'Manajemen pendaftar',
+    description: 'Cari calon siswa, periksa data, reset kode akses, dan tindak lanjuti dokumen pendaftaran.',
+    href: '/admin/pendaftar',
+    cta: 'Buka pendaftar',
+    roles: ['SUPER_ADMIN', 'ADMIN', 'VERIFIKATOR'],
+  },
+  {
+    category: 'SELEKSI',
+    title: 'Penilaian calon siswa',
+    description: 'Atur komponen seleksi dan input nilai calon siswa yang sudah terverifikasi.',
+    href: '/admin/seleksi',
+    cta: 'Buka seleksi',
+    roles: ['SUPER_ADMIN', 'ADMIN', 'VERIFIKATOR'],
+  },
+  {
+    category: 'HASIL SELEKSI',
+    title: 'Penetapan hasil & pengumuman',
+    description: 'Tetapkan kelulusan calon siswa secara manual dan terbitkan pengumuman resmi.',
+    href: '/admin/hasil-seleksi',
+    cta: 'Buka hasil seleksi',
+    roles: ['SUPER_ADMIN', 'ADMIN'],
+  },
+  {
+    category: 'DAFTAR ULANG',
+    title: 'Manajemen daftar ulang',
+    description: 'Kelola konfirmasi, biaya jika diberlakukan, pembayaran, dan status akhir calon siswa diterima.',
+    href: '/admin/daftar-ulang',
+    cta: 'Buka daftar ulang',
+    roles: ['SUPER_ADMIN', 'ADMIN', 'PANITIA'],
+  },
+  {
+    category: 'KEUANGAN',
+    title: 'Master tarif dan diskon',
+    description: 'Atur level pekerjaan, tarif SPP/bangunan/pangkal, potongan prioritas, dan diskon pelunasan.',
+    href: '/admin/keuangan',
+    cta: 'Buka pengaturan tarif',
+    roles: ['SUPER_ADMIN', 'ADMIN', 'PANITIA'],
+  },
+  {
+    category: 'PEMBAYARAN',
+    title: 'Pembayaran dan verifikasi',
+    description: 'Terbitkan tagihan, catat pembayaran SPP, bangunan, dan pangkal, lalu verifikasi transaksi.',
+    href: '/admin/pembayaran',
+    cta: 'Buka pembayaran',
+    roles: ['SUPER_ADMIN', 'ADMIN', 'PANITIA'],
+  },
+  {
+    category: 'LAPORAN',
+    title: 'Laporan keuangan',
+    description: 'Rekap penerimaan berdasarkan tahun ajaran, periode, komponen, dan ekspor Excel.',
+    href: '/admin/laporan-keuangan',
+    cta: 'Buka laporan',
+    roles: ['SUPER_ADMIN', 'ADMIN', 'PANITIA'],
+  },
+  {
+    category: 'KOMUNIKASI',
+    title: 'Notifikasi pendaftar',
+    description: 'Siapkan pesan WhatsApp untuk revisi dokumen, verifikasi, hasil seleksi, dan daftar ulang.',
+    href: '/admin/notifikasi',
+    cta: 'Buka notifikasi',
+    roles: ['SUPER_ADMIN', 'ADMIN', 'PANITIA', 'VERIFIKATOR'],
+  },
+  {
+    category: 'ARSIP DIGITAL',
+    title: 'Manajemen dokumen & arsip',
+    description: 'Cari dokumen, akses file privat di Cloudflare R2, dan kelola pengarsipan.',
+    href: '/admin/arsip',
+    cta: 'Buka arsip',
+    roles: ['SUPER_ADMIN', 'ADMIN', 'VERIFIKATOR'],
+  },
+  {
+    category: 'KONFIGURASI',
+    title: 'Pengaturan sistem SPMB',
+    description: 'Kelola identitas sekolah, visi-misi, tahun pelajaran, gelombang, syarat dokumen, dan pengumuman.',
+    href: '/admin/pengaturan',
+    cta: 'Buka pengaturan',
+    roles: ['SUPER_ADMIN', 'ADMIN'],
+  },
+  {
+    category: 'BACKUP DATA',
+    title: 'Snapshot & arsip Cloudflare R2',
+    description: 'Lihat pratinjau, buat, dan unduh arsip data otomatis antar tahun ajaran.',
+    href: '/admin/backup',
+    cta: 'Buka backup',
+    roles: ['SUPER_ADMIN'],
+  },
+  {
+    category: 'ADMINISTRASI',
+    title: 'Manajemen pengguna & tugas',
+    description: 'Kelola akun petugas, hak akses modul, tugas tim, dan riwayat aktivitas.',
+    href: '/admin/pengguna',
+    cta: 'Buka pengguna',
+    roles: ['SUPER_ADMIN'],
+  },
+  {
+    category: 'KEAMANAN',
+    title: 'Keamanan & sesi pengguna',
+    description: 'Pantau sesi aktif, cabut akses perangkat, dan kontrol batas waktu sesi.',
+    href: '/admin/keamanan',
+    cta: 'Buka keamanan',
+    roles: ['SUPER_ADMIN'],
+  },
+  {
+    category: 'AUDIT',
+    title: 'Tinjauan aktivitas petugas',
+    description: 'Telusuri perubahan data, aktivitas akun, dan jejak tindakan administrator.',
+    href: '/admin/aktivitas',
+    cta: 'Buka audit',
+    roles: ['SUPER_ADMIN', 'ADMIN'],
+  },
+];
+
 export default async function AdminDashboardPage() {
   const [user, academicYearCode] = await Promise.all([requireStaff(), getActiveAcademicYearCode()]);
+  const accessibleModules = MODULE_CARDS.filter((item) => item.roles.includes(user.role));
 
   return (
     <main className="min-h-screen bg-[#f3f6f1]">
@@ -28,53 +153,57 @@ export default async function AdminDashboardPage() {
           <SignOutButton />
         </div>
       </header>
-      <div className="mx-auto max-w-6xl px-5 py-10">
+      <div className="mx-auto max-w-6xl px-5 py-8">
         <section className="rounded-3xl bg-[#073d32] p-7 text-white">
-          <p className="text-sm text-white/70">Selamat datang</p>
-          <h2 className="mt-2 text-2xl font-semibold">{user.name}</h2>
-          <p className="mt-2 text-sm text-white/75">{user.email} · {roleLabels[user.role]}</p>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-sm text-white/70">Selamat datang</p>
+              <h2 className="mt-1 text-2xl font-semibold">{user.name}</h2>
+              <p className="mt-1.5 text-sm text-white/75">{user.email} · {roleLabels[user.role]}</p>
+            </div>
+            <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-right">
+              <p className="text-[11px] uppercase tracking-wider text-white/65">Tahun Pelajaran Aktif</p>
+              <p className="mt-1 text-lg font-bold text-[#d8bd76]">{academicYearCode}</p>
+            </div>
+          </div>
         </section>
-        <section className="mt-7">
+
+        <section className="mt-6">
           <DashboardAnalytics />
         </section>
-        <section className="mt-5">
+
+        <section className="mt-6">
           <WorkflowOverview />
         </section>
-        {['SUPER_ADMIN', 'ADMIN', 'VERIFIKATOR'].includes(user.role) && <section className="mt-5 rounded-2xl border border-[#e1e7de] bg-white p-6"><div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-[#a1843e]">BUILD 16 · ARSIP DIGITAL</p><h3 className="mt-1 text-lg font-semibold text-[#17382f]">Manajemen dokumen dan arsip</h3><p className="mt-1 text-sm text-[#68756f]">Cari dokumen, akses file privat, dan kelola pengarsipan tanpa menghapus file asli.</p></div><Link href="/admin/arsip" className="rounded-xl bg-[#073d32] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0b5946]">Buka arsip dokumen →</Link></div></section>}
-        {user.role === 'SUPER_ADMIN' && <section className="mt-5 rounded-2xl border border-[#e1e7de] bg-white p-6"><div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-[#a1843e]">BUILD 16 · BACKUP DATA</p><h3 className="mt-1 text-lg font-semibold text-[#17382f]">Snapshot dan perlindungan data</h3><p className="mt-1 text-sm text-[#68756f]">Unduh snapshot data operasional SPMB dengan akses khusus Super Administrator.</p></div><Link href="/admin/backup" className="rounded-xl bg-[#073d32] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0b5946]">Buka backup data →</Link></div></section>}
-        {['SUPER_ADMIN', 'ADMIN'].includes(user.role) && <section className="mt-5 rounded-2xl border border-[#e1e7de] bg-white p-6"><div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-[#a1843e]">BUILD 14 · KONFIGURASI</p><h3 className="mt-1 text-lg font-semibold text-[#17382f]">Pengaturan sistem SPMB</h3><p className="mt-1 text-sm text-[#68756f]">Kelola identitas sekolah, tahun pelajaran, gelombang pendaftaran, persyaratan dokumen, dan pengumuman.</p></div><Link href="/admin/pengaturan" className="rounded-xl bg-[#073d32] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0b5946]">Buka pengaturan SPMB →</Link></div></section>}
-        {['SUPER_ADMIN', 'ADMIN'].includes(user.role) && <section className="mt-5 rounded-2xl border border-[#e1e7de] bg-white p-6"><div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-[#a1843e]">BUILD 28 · AUDIT</p><h3 className="mt-1 text-lg font-semibold text-[#17382f]">Tinjauan aktivitas petugas</h3><p className="mt-1 text-sm text-[#68756f]">Telusuri perubahan data, aktivitas akun, dan jejak tindakan administrator.</p></div><Link href="/admin/aktivitas" className="rounded-xl bg-[#073d32] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0b5946]">Buka audit aktivitas →</Link></div></section>}
-        {user.role === 'SUPER_ADMIN' && <section className="mt-5 rounded-2xl border border-[#e1e7de] bg-white p-6"><div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-[#a1843e]">BUILD 17 · KEAMANAN</p><h3 className="mt-1 text-lg font-semibold text-[#17382f]">Keamanan dan sesi pengguna</h3><p className="mt-1 text-sm text-[#68756f]">Pantau sesi aktif, cabut akses perangkat, dan terapkan batas waktu sesi tidak aktif.</p></div><Link href="/admin/keamanan" className="rounded-xl bg-[#073d32] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0b5946]">Buka keamanan sesi →</Link></div></section>}
-        {user.role === 'SUPER_ADMIN' && <section className="mt-5 rounded-2xl border border-[#e1e7de] bg-white p-6"><div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-[#a1843e]">BUILD 13 · ADMINISTRASI</p><h3 className="mt-1 text-lg font-semibold text-[#17382f]">Manajemen pengguna dan penugasan</h3><p className="mt-1 text-sm text-[#68756f]">Kelola akun petugas, hak akses modul, tugas tim, dan riwayat aktivitas.</p></div><Link href="/admin/pengguna" className="rounded-xl bg-[#073d32] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0b5946]">Buka manajemen pengguna →</Link></div></section>}
-        <section className="mt-7 grid gap-4 md:grid-cols-3">
-          <div className="rounded-2xl border border-[#e1e7de] bg-white p-5">
-            <p className="text-sm text-[#68756f]">Status autentikasi</p>
-            <p className="mt-2 font-semibold text-[#0b5946]">Aktif</p>
-          </div>
-          <div className="rounded-2xl border border-[#e1e7de] bg-white p-5">
-            <p className="text-sm text-[#68756f]">Hak akses</p>
-            <p className="mt-2 font-semibold text-[#17382f]">{roleLabels[user.role]}</p>
-          </div>
-          <div className="rounded-2xl border border-[#e1e7de] bg-white p-5">
-            <p className="text-sm text-[#68756f]">Modul aplikasi</p>
-            <p className="mt-2 font-semibold text-[#17382f]">Dalam pembangunan</p>
-          </div>
-        </section>
-        <section className="mt-7 rounded-2xl border border-[#e1e7de] bg-white p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div><p className="text-xs font-bold uppercase tracking-[.16em] text-[#a1843e]">BUILD 05 · VERIFIKASI</p><h3 className="mt-1 text-lg font-semibold text-[#17382f]">Manajemen pendaftar</h3><p className="mt-1 text-sm text-[#68756f]">Cari calon siswa, periksa data, dan tindak lanjuti dokumen pendaftaran.</p></div>
-            {['SUPER_ADMIN', 'ADMIN', 'VERIFIKATOR'].includes(user.role) ? <Link href="/admin/pendaftar" className="rounded-xl bg-[#073d32] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0b5946]">Buka manajemen pendaftar →</Link> : <span className="rounded-xl bg-[#f3f6f1] px-4 py-3 text-xs text-[#68756f]">Akses verifikasi terbatas</span>}
-          </div>
-        </section>
-        {['SUPER_ADMIN', 'ADMIN', 'VERIFIKATOR'].includes(user.role) && <section className="mt-5 rounded-2xl border border-[#e1e7de] bg-white p-6"><div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-[#a1843e]">BUILD 06 · SELEKSI</p><h3 className="mt-1 text-lg font-semibold text-[#17382f]">Penilaian calon siswa</h3><p className="mt-1 text-sm text-[#68756f]">Atur enam komponen seleksi dan input nilai calon siswa yang sudah terverifikasi.</p></div><Link href="/admin/seleksi" className="rounded-xl bg-[#073d32] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0b5946]">Buka modul seleksi →</Link></div></section>}
-        {['SUPER_ADMIN', 'ADMIN'].includes(user.role) && <section className="mt-5 rounded-2xl border border-[#e1e7de] bg-white p-6"><div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-[#a1843e]">BUILD 07 · HASIL SELEKSI</p><h3 className="mt-1 text-lg font-semibold text-[#17382f]">Penetapan hasil dan pengumuman</h3><p className="mt-1 text-sm text-[#68756f]">Tetapkan hasil calon siswa dan terbitkan pengumuman resmi.</p></div><Link href="/admin/hasil-seleksi" className="rounded-xl bg-[#073d32] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0b5946]">Buka hasil seleksi →</Link></div></section>}
-        <p className="mt-7 text-sm leading-6 text-[#68756f]">BUILD 07 menyediakan penetapan hasil manual oleh administrator dan publikasi pengumuman. Bobot, ambang kelulusan, kuota, dan jadwal tetap mengikuti keputusan resmi sekolah.</p>
 
-        { ['SUPER_ADMIN', 'ADMIN', 'PANITIA'].includes(user.role) && <section className="mt-5 rounded-2xl border border-[#e1e7de] bg-white p-6"><div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-[#a1843e]">BUILD 09 · KEUANGAN</p><h3 className="mt-1 text-lg font-semibold text-[#17382f]">Master tarif dan diskon</h3><p className="mt-1 text-sm text-[#68756f]">Atur 22 level pekerjaan, tarif SPP/bangunan/pangkal, potongan prioritas, dan diskon pelunasan.</p></div><Link href="/admin/keuangan" className="rounded-xl bg-[#073d32] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0b5946]">Buka pengaturan keuangan →</Link></div></section>}
-        {['SUPER_ADMIN', 'ADMIN', 'PANITIA'].includes(user.role) && <section className="mt-5 rounded-2xl border border-[#e1e7de] bg-white p-6"><div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-[#a1843e]">BUILD 11 · LAPORAN</p><h3 className="mt-1 text-lg font-semibold text-[#17382f]">Laporan keuangan</h3><p className="mt-1 text-sm text-[#68756f]">Rekap penerimaan berdasarkan periode, komponen, dan status transaksi.</p></div><Link href="/admin/laporan-keuangan" className="rounded-xl bg-[#073d32] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0b5946]">Buka laporan keuangan →</Link></div></section>}
-        {['SUPER_ADMIN', 'ADMIN', 'PANITIA'].includes(user.role) && <section className="mt-5 rounded-2xl border border-[#e1e7de] bg-white p-6"><div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-[#a1843e]">BUILD 10 · PEMBAYARAN</p><h3 className="mt-1 text-lg font-semibold text-[#17382f]">Pembayaran dan verifikasi</h3><p className="mt-1 text-sm text-[#68756f]">Terbitkan tagihan, catat pembayaran SPP per bulan, bangunan, dan pangkal, lalu verifikasi transaksi.</p></div><Link href="/admin/pembayaran" className="rounded-xl bg-[#073d32] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0b5946]">Buka modul pembayaran →</Link></div></section>}
-        {['SUPER_ADMIN', 'ADMIN', 'PANITIA', 'VERIFIKATOR'].includes(user.role) && <section className="mt-5 rounded-2xl border border-[#e1e7de] bg-white p-6"><div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-[#a1843e]">BUILD 15 · KOMUNIKASI</p><h3 className="mt-1 text-lg font-semibold text-[#17382f]">Notifikasi pendaftar</h3><p className="mt-1 text-sm text-[#68756f]">Siapkan pesan WhatsApp untuk revisi dokumen, verifikasi, hasil seleksi, dan daftar ulang.</p></div><Link href="/admin/notifikasi" className="rounded-xl bg-[#073d32] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0b5946]">Buka notifikasi →</Link></div></section>}
-        {['SUPER_ADMIN', 'ADMIN', 'PANITIA'].includes(user.role) && <section className="mt-5 rounded-2xl border border-[#e1e7de] bg-white p-6"><div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-[#a1843e]">BUILD 08 · DAFTAR ULANG</p><h3 className="mt-1 text-lg font-semibold text-[#17382f]">Manajemen daftar ulang</h3><p className="mt-1 text-sm text-[#68756f]">Kelola konfirmasi, biaya jika diberlakukan, pembayaran, dan status akhir calon siswa diterima.</p></div><Link href="/admin/daftar-ulang" className="rounded-xl bg-[#073d32] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0b5946]">Buka daftar ulang →</Link></div></section>}
+        <section className="mt-8">
+          <div className="mb-4">
+            <p className="text-xs font-bold uppercase tracking-[.18em] text-[#a1843e]">AKSES CEPAT MODUL</p>
+            <h3 className="mt-1 text-lg font-semibold text-[#17382f]">Pintasan operasional panitia</h3>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            {accessibleModules.map((mod) => (
+              <div
+                key={mod.href}
+                className="flex flex-col justify-between gap-4 rounded-2xl border border-[#e1e7de] bg-white p-5 transition hover:border-[#b9ccb9]"
+              >
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-[.16em] text-[#a1843e]">{mod.category}</p>
+                  <h4 className="mt-1 text-base font-semibold text-[#17382f]">{mod.title}</h4>
+                  <p className="mt-1 text-sm leading-6 text-[#68756f]">{mod.description}</p>
+                </div>
+                <div>
+                  <Link
+                    href={mod.href}
+                    className="inline-flex rounded-xl bg-[#073d32] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#0b5946]"
+                  >
+                    {mod.cta} →
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
       </div>
     </main>
   );

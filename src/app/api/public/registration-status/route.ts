@@ -28,11 +28,28 @@ export async function POST(request: NextRequest) {
     where: { registrationNumber },
     select: {
       id: true,
+      academicYearId: true,
       registrationNumber: true,
       status: true,
       submittedAt: true,
       verifiedAt: true,
-      academicYear: { select: { code: true } },
+      academicYear: {
+        select: {
+          code: true,
+          documentRequirements: {
+            where: { isActive: true },
+            orderBy: [{ sortOrder: 'asc' }, { type: 'asc' }],
+            select: {
+              type: true,
+              label: true,
+              description: true,
+              isRequired: true,
+              maxSizeBytes: true,
+              allowedMimeTypes: true,
+            },
+          },
+        },
+      },
       wave: { select: { name: true } },
       applicant: { select: { fullName: true } },
       documents: {
@@ -54,6 +71,7 @@ export async function POST(request: NextRequest) {
       accessTokens: {
         where: {
           tokenHash: hashToken(accessCode),
+          usedAt: null,
           expiresAt: { gt: new Date() },
         },
         select: { id: true },
@@ -86,6 +104,7 @@ export async function POST(request: NextRequest) {
   };
 
   const selectionPublished = Boolean(registration.selectionResult?.publishedAt);
+  const canUploadDocuments = !['ACCEPTED', 'REJECTED', 'WITHDRAWN', 'RE_REGISTERED'].includes(registration.status);
 
   return NextResponse.json(
     {
@@ -97,6 +116,8 @@ export async function POST(request: NextRequest) {
       status: registration.status,
       submittedAt: registration.submittedAt?.toISOString() ?? null,
       verifiedAt: registration.verifiedAt?.toISOString() ?? null,
+      canUploadDocuments,
+      requirements: registration.academicYear.documentRequirements,
       documentSummary,
       documents: activeDocuments.map((doc) => ({
         type: doc.type,

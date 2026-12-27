@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, CheckCircle2, FileUp, LoaderCircle, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, Download, FileUp, LoaderCircle, ShieldCheck } from 'lucide-react';
 
 type Wave = { id: string; code: string; name: string; description?: string | null; startsAt?: string | null; endsAt?: string | null; quota?: number | null };
 type Requirement = { type: string; label: string; description?: string | null; isRequired: boolean; maxSizeBytes: number; allowedMimeTypes: string[] };
@@ -35,6 +35,8 @@ export default function RegistrationPage() {
   const [error, setError] = useState('');
   const [result, setResult] = useState<Result | null>(null);
   const [uploaded, setUploaded] = useState<string[]>([]);
+  const [copied, setCopied] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   useEffect(() => {
     fetch('/api/registrations/options')
@@ -126,6 +128,51 @@ export default function RegistrationPage() {
     setUploaded((current) => current.includes(type) ? current : [...current, type]);
   }
 
+  async function copyCredentials() {
+    if (!result) return;
+    const text = `Nomor Pendaftaran: ${result.registrationNumber}\nKode Akses Pribadi: ${result.accessCode}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setError('Gagal menyalin otomatis. Silakan salin nomor pendaftaran dan kode akses secara manual.');
+    }
+  }
+
+  async function downloadProofPdf() {
+    if (!result) return;
+    setDownloadingPdf(true);
+    setError('');
+    try {
+      const response = await fetch('/api/public/registration-proof', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          registrationNumber: result.registrationNumber,
+          accessCode: result.accessCode,
+        }),
+      });
+      if (!response.ok) {
+        const data = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(data.error || 'Gagal membuat bukti pendaftaran PDF.');
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `bukti-pendaftaran-${result.registrationNumber}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengunduh bukti pendaftaran PDF.');
+    } finally {
+      setDownloadingPdf(false);
+    }
+  }
+
   if (loadingOptions) return <main className="grid min-h-screen place-items-center bg-[#f5f7f2] text-sm text-[#68756f]"><LoaderCircle className="mr-2 animate-spin" size={18}/> Memuat informasi pendaftaran...</main>;
 
   if (result) return (
@@ -134,15 +181,34 @@ export default function RegistrationPage() {
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#e9f3eb] text-[#0b5946]"><CheckCircle2 size={30}/></div>
         <p className="mt-6 text-center text-xs font-bold tracking-[.2em] text-[#9a7c38]">PENDAFTARAN TERCATAT</p>
         <h1 className="mt-2 text-center text-3xl font-semibold text-[#17382f]">Terima kasih!</h1>
-        <p className="mt-3 text-center text-sm leading-7 text-[#68756f]">Data pendaftaran telah diterima. Simpan nomor pendaftaran dan kode akses berikut. Kode akses diperlukan untuk mengunggah dokumen dan mengakses fitur status saat tersedia.</p>
+        <p className="mt-3 text-center text-sm leading-7 text-[#68756f]">Data pendaftaran telah diterima. Simpan nomor pendaftaran dan kode akses berikut untuk mengunggah berkas, memantau verifikasi, dan mengunduh bukti pendaftaran.</p>
         <div className="mt-7 space-y-3 rounded-2xl bg-[#f3f6f1] p-5">
           <p className="text-xs text-[#68756f]">Nomor pendaftaran</p><p className="break-all text-xl font-bold tracking-wide text-[#073d32]">{result.registrationNumber}</p>
           <p className="pt-2 text-xs text-[#68756f]">Kode akses pribadi</p><p className="break-all font-mono text-lg font-bold text-[#17382f]">{result.accessCode}</p>
           <p className="text-xs leading-5 text-[#8a6f35]">Simpan kode ini secara pribadi. Jangan bagikan kepada orang lain.</p>
+          <div className="flex flex-wrap gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={copyCredentials}
+              className="inline-flex items-center gap-2 rounded-xl border border-[#cfd9ce] bg-white px-4 py-2.5 text-xs font-semibold text-[#17382f] hover:bg-[#edf1eb]"
+            >
+              {copied ? <Check size={14} className="text-emerald-700" /> : <Copy size={14} />}
+              {copied ? 'Nomor & kode tersalin' : 'Salin nomor & kode akses'}
+            </button>
+            <button
+              type="button"
+              disabled={downloadingPdf}
+              onClick={downloadProofPdf}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#073d32] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#0b5946] disabled:opacity-50"
+            >
+              {downloadingPdf ? <LoaderCircle size={14} className="animate-spin" /> : <Download size={14} />}
+              {downloadingPdf ? 'Menyiapkan PDF...' : 'Unduh bukti pendaftaran (PDF)'}
+            </button>
+          </div>
         </div>
         <section className="mt-8">
           <h2 className="font-semibold text-[#17382f]">Unggah dokumen persyaratan</h2>
-          <p className="mt-2 text-xs leading-5 text-[#68756f]">Format dan batas ukuran mengikuti ketentuan yang ditampilkan. Dokumen disimpan pada penyimpanan privat sekolah.</p>
+          <p className="mt-2 text-xs leading-5 text-[#68756f]">Format dan batas ukuran mengikuti ketentuan yang ditampilkan. Dokumen disimpan pada penyimpanan privat sekolah. Anda juga dapat melengkapi atau merevisi berkas kapan saja lewat halaman Cek Status.</p>
           <div className="mt-4 space-y-4">
             {requirements.map((req) => (
               <div key={req.type} className="rounded-xl border border-[#e1e6dd] p-4">
@@ -155,7 +221,10 @@ export default function RegistrationPage() {
           {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         </section>
         <p className="mt-7 text-xs leading-6 text-[#7b877f]">Pendaftaran gratis. Panitia akan memeriksa data dan dokumen yang telah dikirimkan.</p>
-        <Link href="/" className="mt-6 inline-flex rounded-full border border-[#dce4dc] px-5 py-3 text-sm font-semibold text-[#17382f]">Kembali ke website</Link>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link href="/cek-status" className="inline-flex rounded-full bg-[#073d32] px-5 py-3 text-sm font-semibold text-white">Buka Cek Status</Link>
+          <Link href="/" className="inline-flex rounded-full border border-[#dce4dc] px-5 py-3 text-sm font-semibold text-[#17382f]">Kembali ke website</Link>
+        </div>
       </section>
     </main>
   );

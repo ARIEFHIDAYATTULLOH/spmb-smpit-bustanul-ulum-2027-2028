@@ -32,6 +32,7 @@ export async function GET(request: NextRequest) {
 
   const mode = request.nextUrl.searchParams.get('mode');
   const downloadKey = request.nextUrl.searchParams.get('downloadKey');
+  const previewKey = request.nextUrl.searchParams.get('previewKey');
 
   if (mode === 'list') {
     try {
@@ -49,6 +50,83 @@ export async function GET(request: NextRequest) {
         },
         { headers: { 'Cache-Control': 'private, no-store, max-age=0' } },
       );
+    }
+  }
+
+  if (previewKey) {
+    if (!isValidBackupKey(previewKey)) {
+      return NextResponse.json({ error: 'Kunci arsip backup tidak valid.' }, { status: 400 });
+    }
+    try {
+      const result = await downloadR2Backup(previewKey);
+      if (!result) {
+        return NextResponse.json({ error: 'File backup tidak ditemukan di Cloudflare R2.' }, { status: 404 });
+      }
+      const parsed = JSON.parse(new TextDecoder().decode(result.bytes)) as {
+        format?: string;
+        version?: number;
+        exportedAt?: string;
+        reason?: string;
+        scope?: string;
+        academicYearCode?: string | null;
+        createdBy?: { name?: string; email?: string };
+        data?: {
+          academicYears?: unknown[];
+          waves?: unknown[];
+          registrations?: Array<{ status?: string }>;
+          documents?: unknown[];
+          selectionResults?: Array<{ status?: string }>;
+          reRegistrations?: unknown[];
+          paymentTransactions?: Array<{ status?: string; amount?: number | string }>;
+          announcements?: unknown[];
+        };
+      };
+      const registrations = parsed.data?.registrations ?? [];
+      const payments = parsed.data?.paymentTransactions ?? [];
+      const statusCounts: Record<string, number> = {};
+      for (const reg of registrations) {
+        const key = reg.status ?? 'UNKNOWN';
+        statusCounts[key] = (statusCounts[key] ?? 0) + 1;
+      }
+      const verifiedRevenue = payments
+        .filter((p) => p.status === 'VERIFIED')
+        .reduce((sum, p) => sum + Number(p.amount ?? 0), 0);
+
+      await writeAuditLog({
+        actorId: session.user.id,
+        action: 'DATA_BACKUP_PREVIEWED',
+        entityType: 'DataBackup',
+        afterData: { key: previewKey, sizeBytes: result.sizeBytes },
+      });
+
+      return NextResponse.json(
+        {
+          key: previewKey,
+          sizeBytes: result.sizeBytes,
+          format: parsed.format ?? 'spmb-data-snapshot',
+          version: parsed.version ?? 1,
+          exportedAt: parsed.exportedAt ?? null,
+          reason: parsed.reason ?? null,
+          scope: parsed.scope ?? null,
+          academicYearCode: parsed.academicYearCode ?? null,
+          createdBy: parsed.createdBy?.name ?? null,
+          counts: {
+            academicYears: parsed.data?.academicYears?.length ?? 0,
+            waves: parsed.data?.waves?.length ?? 0,
+            registrations: registrations.length,
+            documents: parsed.data?.documents?.length ?? 0,
+            selectionResults: parsed.data?.selectionResults?.length ?? 0,
+            reRegistrations: parsed.data?.reRegistrations?.length ?? 0,
+            paymentTransactions: payments.length,
+            announcements: parsed.data?.announcements?.length ?? 0,
+          },
+          registrationStatuses: statusCounts,
+          verifiedRevenue,
+        },
+        { headers: { 'Cache-Control': 'private, no-store, max-age=0' } },
+      );
+    } catch {
+      return NextResponse.json({ error: 'Gagal membaca pratinjau arsip backup dari Cloudflare R2.' }, { status: 503 });
     }
   }
 
