@@ -1,8 +1,6 @@
-
-import { authorizeApiModule } from '@/lib/auth/module-permissions';
+import { requireModulePermission } from '@/lib/auth/module-permissions';
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
-import { requireStaff } from '@/lib/auth/authorization';
 import { getStorageProvider } from '@/lib/storage';
 import { writeAuditLog } from '@/lib/auth/audit';
 
@@ -14,17 +12,16 @@ export async function GET(
   context: { params: Promise<{ documentId: string }> },
 ) {
   const prisma = await getDb();
-  const permissionDenied = await authorizeApiModule('VERIFICATION', 'VIEW');
+  const access = await requireModulePermission('VERIFICATION', 'VIEW');
 
-  if (permissionDenied) {
-    return permissionDenied;
+  if (!access.ok) {
+    return NextResponse.json(
+      { error: access.status === 401 ? 'Sesi login tidak valid atau telah berakhir.' : 'Anda tidak memiliki izin untuk tindakan ini.' },
+      { status: access.status, headers: { 'Cache-Control': 'no-store' } },
+    );
   }
 
-  const staff = await requireStaff([
-    'SUPER_ADMIN',
-    'ADMIN',
-    'VERIFIKATOR',
-  ]);
+  const staff = access.user;
 
   const { documentId } = await context.params;
 

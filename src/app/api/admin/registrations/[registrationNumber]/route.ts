@@ -1,14 +1,12 @@
 import { authorizeApiModule } from '@/lib/auth/module-permissions';
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
-import { requireStaff } from '@/lib/auth/authorization';
 
 export const dynamic = 'force-dynamic';
 export async function GET(_request: Request, context: { params: Promise<{ registrationNumber: string }> }) {
   const prisma = await getDb();
   const permissionDenied = await authorizeApiModule('REGISTRATION', 'VIEW');
   if (permissionDenied) return permissionDenied;
-  await requireStaff(['SUPER_ADMIN', 'ADMIN', 'VERIFIKATOR']);
   const { registrationNumber } = await context.params;
   const item = await prisma.registration.findUnique({ where: { registrationNumber }, include: {
     academicYear: { select: { code: true } }, wave: { select: { name: true } },

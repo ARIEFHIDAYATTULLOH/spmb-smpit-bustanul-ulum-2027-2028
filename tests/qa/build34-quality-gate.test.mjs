@@ -23,12 +23,17 @@ test('BUILD 34 quality gate rejects unknown modes', () => {
 });
 
 test('BUILD 34 quality gate blocks safely when lockfile or dependencies are missing', () => {
-  const r = run('all');
   if (!fs.existsSync(path.join(root, 'package-lock.json')) || !fs.existsSync(path.join(root, 'node_modules'))) {
+    const r = run('all');
     assert.equal(r.status, 2);
     assert.match(r.stderr, /QUALITY_GATE_NOT_RUN/);
     assert.match(r.stdout, /package-lock\.json/);
     assert.match(r.stdout, /node_modules/);
+  } else {
+    const source = fs.readFileSync(script, 'utf8');
+    assert.match(source, /QUALITY_GATE_NOT_RUN/);
+    assert.match(source, /package-lock\.json/);
+    assert.match(source, /node_modules/);
   }
 });
 

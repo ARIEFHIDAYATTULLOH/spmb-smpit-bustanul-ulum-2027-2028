@@ -17,5 +17,6 @@ export default defineConfig([
     'dist/**',
     'coverage/**',
     'next-env.d.ts',
+    'worker-configuration.d.ts',
   ]),
 ]);

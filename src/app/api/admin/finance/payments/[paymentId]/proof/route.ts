@@ -1,9 +1,7 @@
-
-import { authorizeApiModule } from '@/lib/auth/module-permissions';
+import { authorizeApiModule, requireModulePermission } from '@/lib/auth/module-permissions';
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { getDb } from '@/lib/db';
-import { requireStaff } from '@/lib/auth/authorization';
 import {
   getStorageProvider,
   getConfiguredStorageProviderName,
@@ -28,10 +26,15 @@ export async function POST(
   context: { params: Promise<{ paymentId: string }> },
 ) {
   const prisma = await getDb();
-  const permissionDenied = await authorizeApiModule('FINANCE', 'EDIT');
-  if (permissionDenied) return permissionDenied;
+  const access = await requireModulePermission('FINANCE', 'EDIT');
+  if (!access.ok) {
+    return NextResponse.json(
+      { error: access.status === 401 ? 'Sesi login tidak valid atau telah berakhir.' : 'Anda tidak memiliki izin untuk tindakan ini.' },
+      { status: access.status, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
 
-  const user = await requireStaff(['SUPER_ADMIN', 'ADMIN', 'PANITIA']);
+  const user = access.user;
   const { paymentId } = await context.params;
 
   const payment = await prisma.paymentTransaction.findUnique({
@@ -235,8 +238,6 @@ export async function GET(
   const prisma = await getDb();
   const permissionDenied = await authorizeApiModule('FINANCE', 'VIEW');
   if (permissionDenied) return permissionDenied;
-
-  await requireStaff(['SUPER_ADMIN', 'ADMIN', 'PANITIA']);
 
   const { paymentId } = await context.params;
 

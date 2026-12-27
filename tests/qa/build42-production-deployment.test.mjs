@@ -33,6 +33,17 @@ test('BUILD 42 registers production preflight command', () => {
   assert.ok(fs.existsSync(script));
 });
 
+test('production preflight passes well-formed Neon and Cloudflare R2 environment without Google Drive vars', () => {
+  const env = validEnv({ SPMB_STORAGE_PROVIDER: 'R2' });
+  delete env.GOOGLE_DRIVE_CLIENT_ID;
+  delete env.GOOGLE_DRIVE_CLIENT_SECRET;
+  delete env.GOOGLE_DRIVE_REFRESH_TOKEN;
+  delete env.GOOGLE_DRIVE_FOLDER_ID;
+  const result = run(env);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /PREFLIGHT_PASS/);
+});
+
 test('production preflight passes well-formed Neon and Google Drive environment without connecting', () => {
   const result = run(validEnv());
   assert.equal(result.status, 0, result.stdout + result.stderr);
@@ -53,10 +64,13 @@ test('production preflight blocks non-HTTPS public URL', () => {
   assert.match(result.stdout, /wajib menggunakan HTTPS/);
 });
 
-test('production preflight blocks weak or reused application secrets', () => {
+test('production preflight blocks weak, placeholder, or reused application secrets', () => {
   const weak = run(validEnv({ AUTH_SECRET: 'short' }));
   assert.equal(weak.status, 2);
   assert.match(weak.stdout, /AUTH_SECRET harus minimal 32 karakter/);
+  const placeholder = run(validEnv({ AUTH_SECRET: 'REPLACE_WITH_A_UNIQUE_RANDOM_SECRET_AT_LEAST_32_CHARACTERS' }));
+  assert.equal(placeholder.status, 2);
+  assert.match(placeholder.stdout, /AUTH_SECRET masih berisi placeholder/);
   const reused = run(validEnv({ PASSWORD_PEPPER: 'a'.repeat(48) }));
   assert.equal(reused.status, 2);
   assert.match(reused.stdout, /harus berbeda/);
@@ -83,9 +97,13 @@ test('production preflight validates Google Drive OAuth and folder configuration
 test('canonical environment example and deployment guide document current private services and safe go-live', () => {
   for (const key of [
     'DATABASE_URL', 'DIRECT_URL', 'AUTH_SECRET', 'PASSWORD_PEPPER', 'NEXT_PUBLIC_APP_URL',
-    'SPMB_STORAGE_PROVIDER', 'GOOGLE_DRIVE_CLIENT_ID', 'GOOGLE_DRIVE_CLIENT_SECRET',
-    'GOOGLE_DRIVE_REFRESH_TOKEN', 'GOOGLE_DRIVE_FOLDER_ID'
+    'SPMB_STORAGE_PROVIDER',
   ]) assert.match(envExample, new RegExp(`^${key}=`, 'm'));
+  assert.match(envExample, /^SPMB_STORAGE_PROVIDER="R2"/m);
+  for (const optionalKey of [
+    'GOOGLE_DRIVE_CLIENT_ID', 'GOOGLE_DRIVE_CLIENT_SECRET',
+    'GOOGLE_DRIVE_REFRESH_TOKEN', 'GOOGLE_DRIVE_FOLDER_ID',
+  ]) assert.match(envExample, new RegExp(`^(?:#\\s*)?${optionalKey}=`, 'm'));
   assert.match(docs, /Cloudflare Workers/);
   assert.match(docs, /Hyperdrive/);
   assert.match(docs, /Google Drive/);

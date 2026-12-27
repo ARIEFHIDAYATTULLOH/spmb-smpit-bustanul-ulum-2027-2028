@@ -1,9 +1,8 @@
-import { authorizeApiModule } from '@/lib/auth/module-permissions';
+import { requireModulePermission } from '@/lib/auth/module-permissions';
 import { NextRequest, NextResponse } from 'next/server';
 import { DocumentStatus, RegistrationStatus } from '@prisma/client';
 import { z } from 'zod';
 import { getDb } from '@/lib/db';
-import { requireStaff } from '@/lib/auth/authorization';
 import { writeAuditLog } from '@/lib/auth/audit';
 
 export const dynamic = 'force-dynamic';
@@ -18,9 +17,14 @@ const schema = z.object({
 
 export async function PATCH(request: NextRequest, context: { params: Promise<{ registrationNumber: string; documentId: string }> }) {
   const prisma = await getDb();
-  const permissionDenied = await authorizeApiModule('VERIFICATION', 'APPROVE');
-  if (permissionDenied) return permissionDenied;
-  const staff = await requireStaff(['SUPER_ADMIN', 'ADMIN', 'VERIFIKATOR']);
+  const access = await requireModulePermission('VERIFICATION', 'APPROVE');
+  if (!access.ok) {
+    return NextResponse.json(
+      { error: access.status === 401 ? 'Sesi login tidak valid atau telah berakhir.' : 'Anda tidak memiliki izin untuk tindakan ini.' },
+      { status: access.status, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
+  const staff = access.user;
   const { registrationNumber, documentId } = await context.params;
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'Data tidak valid.' }, { status: 400 });

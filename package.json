@@ -60,8 +60,6 @@
     "test:complete": "node --test tests/qa/*.test.mjs && tsx --test tests/qa/*.test.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.922.0",
-    "@prisma/adapter-neon": "^6.19.0",
     "@prisma/adapter-pg": "^6.19.3",
     "@prisma/client": "^6.19.0",
     "exceljs": "^4.4.0",

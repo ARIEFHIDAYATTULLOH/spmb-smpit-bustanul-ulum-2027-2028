@@ -2,7 +2,6 @@ import { authorizeApiModule } from '@/lib/auth/module-permissions';
 import { NextResponse } from 'next/server';
 import PDFDocument from 'pdfkit';
 import { getDb } from '@/lib/db';
-import { requireStaff } from '@/lib/auth/authorization';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,7 +10,6 @@ export async function GET(_request: Request, context: { params: Promise<{ regist
   const prisma = await getDb();
   const permissionDenied = await authorizeApiModule('FINANCE', 'VIEW');
   if (permissionDenied) return permissionDenied;
-  await requireStaff(['SUPER_ADMIN', 'ADMIN', 'PANITIA']);
   const { registrationNumber } = await context.params;
   const registration = await prisma.registration.findUnique({
     where: { registrationNumber },
@@ -51,5 +49,6 @@ export async function GET(_request: Request, context: { params: Promise<{ regist
     doc.moveDown(1).fontSize(9).text('Dokumen ini merupakan rincian tagihan, bukan bukti pelunasan.', { align: 'center' });
     doc.end();
   });
-  return new Response(new Uint8Array(pdf), { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="TAGIHAN-${registrationNumber}.pdf"`, 'Content-Length': String(pdf.byteLength), 'Cache-Control': 'private, no-store, max-age=0' } });
+  const safeRegNumber = registration.registrationNumber.replace(/[^A-Za-z0-9._-]/g, '_');
+  return new Response(new Uint8Array(pdf), { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="TAGIHAN-${safeRegNumber}.pdf"`, 'Content-Length': String(pdf.byteLength), 'Cache-Control': 'private, no-store, max-age=0', 'X-Content-Type-Options': 'nosniff' } });
 }

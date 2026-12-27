@@ -2,7 +2,6 @@ import { authorizeApiModule } from '@/lib/auth/module-permissions';
 import { NextResponse } from 'next/server';
 import PDFDocument from 'pdfkit';
 import { getDb } from '@/lib/db';
-import { requireStaff } from '@/lib/auth/authorization';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -47,36 +46,37 @@ export async function GET(_request: Request, context: { params: Promise<{ paymen
   const prisma = await getDb();
   const permissionDenied = await authorizeApiModule('FINANCE', 'VIEW');
   if (permissionDenied) return permissionDenied;
-  await requireStaff(['SUPER_ADMIN', 'ADMIN', 'PANITIA']);
   const { paymentId } = await context.params;
   const payment = await prisma.paymentTransaction.findUnique({
     where: { id: paymentId },
     include: { registration: { include: { applicant: { select: { fullName: true } }, feeAssessment: { select: { academicYearCode: true } } } }, verifier: { select: { name: true } }, sppPeriods: { orderBy: { monthCode: 'asc' } } },
   });
   if (!payment || payment.status !== 'VERIFIED') {
-  return NextResponse.json(
-    { error: 'Kuitansi hanya tersedia untuk pembayaran yang sudah diverifikasi.' },
-    { status: 409 },
-  );
-}
+    return NextResponse.json(
+      { error: 'Kuitansi hanya tersedia untuk pembayaran yang sudah diverifikasi.' },
+      { status: 409 },
+    );
+  }
 
-const receiptNumber = payment.receiptNumber;
+  const receiptNumber = payment.receiptNumber;
 
-if (!receiptNumber) {
-  return NextResponse.json(
-    { error: 'Nomor kuitansi belum tersedia.' },
-    { status: 409 },
-  );
-}
+  if (!receiptNumber) {
+    return NextResponse.json(
+      { error: 'Nomor kuitansi belum tersedia.' },
+      { status: 409 },
+    );
+  }
 
-const pdf = await makePdf({
-  ...payment,
-  receiptNumber,
-});
+  const pdf = await makePdf({
+    ...payment,
+    receiptNumber,
+  });
+  const safeReceiptNumber = receiptNumber.replace(/[^A-Za-z0-9._-]/g, '_');
   return new Response(new Uint8Array(pdf), { headers: {
     'Content-Type': 'application/pdf',
-    'Content-Disposition': `inline; filename="${receiptNumber}.pdf`,
+    'Content-Disposition': `inline; filename="${safeReceiptNumber}.pdf"`,
     'Content-Length': String(pdf.byteLength),
     'Cache-Control': 'private, no-store, max-age=0',
+    'X-Content-Type-Options': 'nosniff',
   } });
 }
