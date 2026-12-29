@@ -1,6 +1,5 @@
 import { requireStaff } from '@/lib/auth/authorization';
 import { getActiveAcademicYearCode } from '@/lib/academic-year';
-import SignOutButton from './sign-out-button';
 import Link from 'next/link';
 import DashboardAnalytics from './analytics';
 import WorkflowOverview from './workflow-overview';
@@ -150,7 +149,6 @@ export default async function AdminDashboardPage() {
             <p className="text-xs font-bold uppercase tracking-[.18em] text-[#a1843e]">SPMB {academicYearCode}</p>
             <h1 className="mt-1 text-lg font-semibold text-[#17382f]">Dashboard Panitia</h1>
           </div>
-          <SignOutButton />
         </div>
       </header>
       <div className="mx-auto max-w-6xl px-5 py-8">

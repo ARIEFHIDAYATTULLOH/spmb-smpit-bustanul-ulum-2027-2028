@@ -65,6 +65,7 @@ export async function GET(request: NextRequest) {
       const parsed = JSON.parse(new TextDecoder().decode(result.bytes)) as {
         format?: string;
         version?: number;
+        createdAt?: string;
         exportedAt?: string;
         reason?: string;
         scope?: string;
@@ -77,12 +78,13 @@ export async function GET(request: NextRequest) {
           documents?: unknown[];
           selectionResults?: Array<{ status?: string }>;
           reRegistrations?: unknown[];
+          payments?: Array<{ status?: string; amount?: number | string }>;
           paymentTransactions?: Array<{ status?: string; amount?: number | string }>;
           announcements?: unknown[];
         };
       };
       const registrations = parsed.data?.registrations ?? [];
-      const payments = parsed.data?.paymentTransactions ?? [];
+      const payments = parsed.data?.payments ?? parsed.data?.paymentTransactions ?? [];
       const statusCounts: Record<string, number> = {};
       for (const reg of registrations) {
         const key = reg.status ?? 'UNKNOWN';
@@ -105,7 +107,7 @@ export async function GET(request: NextRequest) {
           sizeBytes: result.sizeBytes,
           format: parsed.format ?? 'spmb-data-snapshot',
           version: parsed.version ?? 1,
-          exportedAt: parsed.exportedAt ?? null,
+          exportedAt: parsed.createdAt ?? parsed.exportedAt ?? null,
           reason: parsed.reason ?? null,
           scope: parsed.scope ?? null,
           academicYearCode: parsed.academicYearCode ?? null,

@@ -6,9 +6,13 @@ const PUBLIC_SITE_KEYS = [
   'public.schoolShortName',
   'public.schoolAddress',
   'public.schoolPhone',
+  'public.schoolWhatsapp',
   'public.schoolEmail',
   'public.website',
   'public.headmasterName',
+  'public.schoolLogoUrl',
+  'public.schoolVision',
+  'public.schoolMission',
   'public.publicNotice',
 ];
 

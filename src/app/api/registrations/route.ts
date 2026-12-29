@@ -142,7 +142,7 @@ export async function POST(request: NextRequest) {
         data: {
           registrationId: registration.id,
           tokenHash: hashToken(accessCode),
-          expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 90),
+          expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 180),
         },
       });
 

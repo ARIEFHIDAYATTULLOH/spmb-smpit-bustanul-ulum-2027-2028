@@ -199,7 +199,7 @@ export default function FinanceReport() {
           </button>
 
           <a
-            href={`/api/admin/finance/reports/export?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`}
+            href={`/api/admin/finance/reports/export?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${academicYearId ? `&academicYearId=${encodeURIComponent(academicYearId)}` : ''}`}
             className="self-end rounded-xl border border-[#0b5946] px-5 py-3 text-center text-sm font-semibold text-[#0b5946]"
           >
             Unduh Excel

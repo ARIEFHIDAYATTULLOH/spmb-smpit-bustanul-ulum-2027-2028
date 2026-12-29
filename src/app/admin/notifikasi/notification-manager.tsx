@@ -260,7 +260,7 @@ export default function NotificationManager() {
                 onChange={(e) =>
                   setRegistrationNumber(e.target.value)
                 }
-                placeholder="SPMB2728-..."
+                placeholder="SPMB-..."
                 className="mt-1.5 w-full rounded-xl border border-[#dce4dc] px-3 py-3"
               />
             </label>
