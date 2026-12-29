@@ -761,7 +761,7 @@ export default function FinanceManager({
             <input
               value={registrationNumber}
               onChange={(e) => setRegistrationNumber(e.target.value)}
-              placeholder="SPMB2728-…"
+              placeholder="SPMB-…"
               className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"
             />
           </label>

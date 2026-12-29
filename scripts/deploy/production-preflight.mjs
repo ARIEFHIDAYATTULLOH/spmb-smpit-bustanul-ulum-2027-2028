@@ -11,7 +11,7 @@ const warnings = [];
 const required = (name) => {
   const value = process.env[name]?.trim();
   if (!value) errors.push(`${name} belum diatur.`);
-  else if (/replace-me|replace-with|USER:PASSWORD|YOUR-|your-google-/i.test(value)) {
+  else if (/replace[-_]me|replace[-_]with|USER:PASSWORD|YOUR[-_]|your-google-/i.test(value)) {
     errors.push(`${name} masih berisi placeholder.`);
   }
   return value || '';

@@ -35,18 +35,24 @@ export async function GET(request: NextRequest) {
   const range = parseRange(request);
   if (!range) return NextResponse.json({ error: 'Rentang tanggal wajib valid dan maksimal tiga tahun.' }, { status: 400 });
 
-  const [entries, payments, legacyCount] = await Promise.all([
+  const academicYearId = request.nextUrl.searchParams.get('academicYearId') || undefined;
+  const byAcademicYear = academicYearId ? { registration: { academicYearId } } : {};
+
+  const [entries, payments, legacyCount, selectedYear] = await Promise.all([
     prisma.financeLedgerEntry.findMany({
-      where: { createdAt: { gte: range.from, lte: range.to } },
+      where: { createdAt: { gte: range.from, lte: range.to }, ...byAcademicYear },
       select: { id: true, paymentId: true, component: true, amount: true, eventType: true, reference: true, createdAt: true },
       orderBy: { createdAt: 'asc' }, take: 20000,
     }),
     prisma.paymentTransaction.findMany({
-      where: { paidAt: { gte: range.from, lte: range.to } },
+      where: { paidAt: { gte: range.from, lte: range.to }, ...byAcademicYear },
       select: { id: true, receiptNumber: true, component: true, amount: true, status: true, method: true, paidAt: true, verifiedAt: true, reference: true, registration: { select: { registrationNumber: true, applicant: { select: { fullName: true } } } } },
       orderBy: { paidAt: 'asc' }, take: 20000,
     }),
-    prisma.paymentTransaction.count({ where: { status: 'VERIFIED', verifiedAt: { gte: range.from, lte: range.to }, ledgerEntries: { none: { eventType: 'PAYMENT_VERIFIED' } } } }),
+    prisma.paymentTransaction.count({ where: { status: 'VERIFIED', verifiedAt: { gte: range.from, lte: range.to }, ledgerEntries: { none: { eventType: 'PAYMENT_VERIFIED' } }, ...byAcademicYear } }),
+    academicYearId
+      ? prisma.academicYear.findUnique({ where: { id: academicYearId }, select: { code: true } })
+      : Promise.resolve(null),
   ]);
   if (entries.length >= 20000 || payments.length >= 20000) return NextResponse.json({ error: 'Data melebihi batas ekspor 20.000 baris. Persempit periode laporan.' }, { status: 413 });
 
@@ -63,9 +69,10 @@ export async function GET(request: NextRequest) {
     sheet.autoFilter = { from: 'A1', to: `${String.fromCharCode(64 + sheet.columnCount)}1` };
   };
 
+  const yearLabel = selectedYear?.code ? ` ${selectedYear.code}` : ' SEMUA TAHUN AJARAN';
   const summary = workbook.addWorksheet('Ringkasan');
   summary.addRows([
-    ['LAPORAN KEUANGAN SPMB 2027/2028'],
+    [`LAPORAN KEUANGAN SPMB${yearLabel}`],
     ['Periode', `${range.fromText} s.d. ${range.toText} (Asia/Jakarta)`],
     ['Dibuat pada', new Date().toISOString()],
     ['Catatan', 'Penerimaan bersih berasal dari ledger. Pembayaran pending/ditolak bukan pemasukan.'],

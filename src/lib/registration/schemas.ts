@@ -45,7 +45,7 @@ export const registrationSchema = z.object({
     name: z.string().trim().min(2).max(180),
     npsn: z.string().trim().max(20).optional().or(z.literal('')),
     address: z.string().trim().max(500).optional().or(z.literal('')),
-    graduationYear: z.coerce.number().int().min(2020).max(2035).optional(),
+    graduationYear: z.coerce.number().int().min(2020).max(2099).optional(),
     examNumber: z.string().trim().max(80).optional().or(z.literal('')),
   }),
 }).superRefine((data, ctx) => {

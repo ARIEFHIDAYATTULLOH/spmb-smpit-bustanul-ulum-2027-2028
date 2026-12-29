@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
   });
   const rawToken = request.cookies.get(STAFF_SESSION_COOKIE)?.value;
   const currentSession = rawToken ? await prisma.userSession.findUnique({ where: { tokenHash: hashToken(rawToken) }, select: { id: true } }) : null;
-  return NextResponse.json({ sessions, currentSessionId: currentSession?.id ?? null });
+  return NextResponse.json({ sessions, currentSessionId: currentSession?.id ?? null }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
 }
 
 const RevokeSchema = z.object({ sessionId: z.string().min(1).max(128) });

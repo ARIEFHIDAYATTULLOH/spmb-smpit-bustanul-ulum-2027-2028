@@ -15,6 +15,7 @@ export async function getR2Bucket(): Promise<R2Bucket> {
 export async function deleteR2Object(key: string): Promise<void> {
   if (
     !key ||
+    key.includes('..') ||
     !(key.startsWith('registrations/') || key.startsWith('payment-proofs/'))
   ) {
     throw new Error('Kunci objek R2 tidak valid.');

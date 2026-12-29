@@ -22,6 +22,7 @@ test('Prisma migration folders are present, incremental, non-empty, and uniquely
     '20261117000000_initial_baseline',
     '20261118092756_build43_2b_storage_metadata',
     '20261118150000_google_drive_storage_defaults',
+    '20261227000000_r2_storage_defaults',
   ];
   assert.deepEqual(folders, expected, 'Preserve the reviewed migration history');
   assert.match(read('prisma/migrations/migration_lock.toml'), /provider\s*=\s*"postgresql"/);

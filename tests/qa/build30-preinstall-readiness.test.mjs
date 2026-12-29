@@ -15,10 +15,11 @@ test('BUILD 30 migration timestamps are unique, ordered, and all reviewed migrat
     '20261117000000_initial_baseline',
     '20261118092756_build43_2b_storage_metadata',
     '20261118150000_google_drive_storage_defaults',
+    '20261227000000_r2_storage_defaults',
   ];
   const timestamps = dirs.map((name) => name.slice(0, 14));
   assert.equal(new Set(timestamps).size, timestamps.length);
-  assert.deepEqual(dirs, expected, 'Migration history must retain the three reviewed migrations in order');
+  assert.deepEqual(dirs, expected, 'Migration history must retain the reviewed migrations in order');
   assert.ok(dirs.every((name) => fs.existsSync(path.join(root, 'prisma/migrations', name, 'migration.sql'))));
 });
 

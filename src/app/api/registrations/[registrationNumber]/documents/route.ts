@@ -100,6 +100,7 @@ export async function POST(
     select: {
       id: true,
       academicYearId: true,
+      status: true,
       accessTokens: {
         where: {
           tokenHash: hashToken(accessCode),
@@ -116,6 +117,13 @@ export async function POST(
     return NextResponse.json(
       { error: 'Kode akses tidak valid atau sudah kedaluwarsa.' },
       { status: 403 },
+    );
+  }
+
+  if (['ACCEPTED', 'REJECTED', 'WITHDRAWN', 'RE_REGISTERED'].includes(registration.status)) {
+    return NextResponse.json(
+      { error: 'Status pendaftaran sudah final sehingga dokumen tidak dapat diubah lagi.' },
+      { status: 409 },
     );
   }
 

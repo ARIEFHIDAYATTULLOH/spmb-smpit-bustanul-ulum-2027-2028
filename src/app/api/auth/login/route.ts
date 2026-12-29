@@ -8,6 +8,8 @@ import { writeAuditLog } from '@/lib/auth/audit';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+const DUMMY_PASSWORD_HASH = `pbkdf2$sha256$100000$${'0'.repeat(32)}$${'0'.repeat(64)}`;
+
 const LoginSchema = z.object({
   email: z.string().trim().email().max(254),
   password: z.string().min(1).max(200),
@@ -32,12 +34,15 @@ export async function POST(request: NextRequest) {
   const identifierHash = hashRateLimitKey(email);
   const ipHash = hashRateLimitKey(ip);
   const windowStart = new Date(Date.now() - 15 * 60 * 1000);
+  const rateLimitFilters = ip !== 'unknown'
+    ? [{ identifierHash }, { ipHash }]
+    : [{ identifierHash }];
 
   const recentFailures = await prisma.loginAttempt.count({
     where: {
       succeeded: false,
       attemptedAt: { gte: windowStart },
-      OR: [{ identifierHash }, { ipHash }],
+      OR: rateLimitFilters,
     },
   });
 
@@ -49,7 +54,10 @@ export async function POST(request: NextRequest) {
   }
 
   const user = await prisma.user.findUnique({ where: { email } });
-  const passwordOk = user ? await verifyPassword(parsed.data.password, user.passwordHash) : false;
+  const passwordOk = await verifyPassword(
+    parsed.data.password,
+    user?.passwordHash ?? DUMMY_PASSWORD_HASH,
+  );
   const succeeded = Boolean(user && user.isActive && passwordOk);
 
   await prisma.loginAttempt.create({

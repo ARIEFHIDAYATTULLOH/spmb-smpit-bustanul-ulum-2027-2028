@@ -31,10 +31,10 @@ export async function createStaffSession(input: {
 }
 
 export async function getCurrentStaff() {
-  const prisma = await getDb();
   const cookieStore = await cookies();
   const rawToken = cookieStore.get(STAFF_SESSION_COOKIE)?.value;
   if (!rawToken) return null;
+  const prisma = await getDb();
 
   const session = await prisma.userSession.findUnique({
     where: { tokenHash: hashToken(rawToken) },

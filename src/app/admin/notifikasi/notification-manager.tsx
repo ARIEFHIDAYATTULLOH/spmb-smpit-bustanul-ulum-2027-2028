@@ -215,7 +215,7 @@ export default function NotificationManager() {
         <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-[.18em] text-[#a1843e]">
-              BUILD 15 · KOMUNIKASI
+              KOMUNIKASI PENDAFTAR
             </p>
 
             <h1 className="mt-1 text-2xl font-bold text-[#17382f]">
@@ -260,7 +260,7 @@ export default function NotificationManager() {
                 onChange={(e) =>
                   setRegistrationNumber(e.target.value)
                 }
-                placeholder="SPMB2728-..."
+                placeholder="SPMB-..."
                 className="mt-1.5 w-full rounded-xl border border-[#dce4dc] px-3 py-3"
               />
             </label>

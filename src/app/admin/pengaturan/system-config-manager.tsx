@@ -8,9 +8,13 @@ type Site = {
   schoolShortName: string;
   schoolAddress: string;
   schoolPhone: string;
+  schoolWhatsapp: string;
   schoolEmail: string;
   website: string;
   headmasterName: string;
+  schoolLogoUrl: string;
+  schoolVision: string;
+  schoolMission: string;
   publicNotice: string;
 };
 
@@ -53,6 +57,15 @@ type Announcement = {
   isPublished: boolean;
 };
 
+type AutoBackupInfo = {
+  attempted?: boolean;
+  created?: boolean;
+  previousAcademicYear?: string | null;
+  key?: string;
+  sizeBytes?: number;
+  note?: string;
+};
+
 type ConfigResponse = {
   site?: Partial<Site>;
   academicYear?: Year;
@@ -60,23 +73,41 @@ type ConfigResponse = {
   waves?: Wave[];
   requirements?: Requirement[];
   announcements?: Announcement[];
+  autoBackup?: AutoBackupInfo;
   error?: string;
 };
+
+function currentFallbackYearCode(): string {
+  const y = new Date().getFullYear();
+  return `${y}/${y + 1}`;
+}
+
+function nextYearCodeFrom(code?: string): string {
+  const match = code?.trim().match(/^(\d{4})\/(\d{4})$/);
+  if (match) return `${Number(match[1]) + 1}/${Number(match[2]) + 1}`;
+  const y = new Date().getFullYear() + 1;
+  return `${y}/${y + 1}`;
+}
 
 const emptySite: Site = {
   schoolName: 'SMP IT Bustanul Ulum',
   schoolShortName: 'SMP IT Bustanul Ulum',
   schoolAddress: '',
   schoolPhone: '',
+  schoolWhatsapp: '',
   schoolEmail: '',
   website: '',
   headmasterName: '',
+  schoolLogoUrl: '',
+  schoolVision: '',
+  schoolMission: '',
   publicNotice: '',
 };
 
+const fallbackCode = currentFallbackYearCode();
 const emptyYear: Year = {
-  code: '2027/2028',
-  name: 'Tahun Pelajaran 2027/2028',
+  code: fallbackCode,
+  name: `Tahun Pelajaran ${fallbackCode}`,
   quotaTotal: null,
   isActive: true,
 };
@@ -173,8 +204,9 @@ function dateIso(value: string | null): string | null {
   return value ? new Date(value).toISOString() : null;
 }
 
-async function fetchSystemConfig(): Promise<ConfigResponse> {
-  const response = await fetch('/api/admin/system-config', {
+async function fetchSystemConfig(academicYearId?: string): Promise<ConfigResponse> {
+  const query = academicYearId ? `?academicYearId=${encodeURIComponent(academicYearId)}` : '';
+  const response = await fetch(`/api/admin/system-config${query}`, {
     cache: 'no-store',
   });
 
@@ -228,12 +260,12 @@ export function SystemConfigManager() {
     setAnnouncements(data.announcements ?? []);
   }, []);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (academicYearId?: string) => {
     setLoading(true);
     setError('');
 
     try {
-      const data = await fetchSystemConfig();
+      const data = await fetchSystemConfig(academicYearId);
       applyConfig(data);
     } catch (error) {
       setError(
@@ -307,7 +339,15 @@ export function SystemConfigManager() {
         throw new Error(data.error ?? 'Konfigurasi gagal disimpan.');
       }
 
-      setMessage('Konfigurasi berhasil disimpan.');
+      if (data.autoBackup?.created) {
+        setMessage(
+          `Konfigurasi berhasil disimpan. Data tahun ajaran ${data.autoBackup.previousAcademicYear ?? 'sebelumnya'} otomatis dibackup ke Cloudflare R2 (${data.autoBackup.key}).`,
+        );
+      } else if (data.autoBackup?.attempted && data.autoBackup.note) {
+        setMessage(`Konfigurasi berhasil disimpan. ${data.autoBackup.note}`);
+      } else {
+        setMessage('Konfigurasi berhasil disimpan.');
+      }
       setNewYear(false);
 
       await refresh();
@@ -387,10 +427,12 @@ export function SystemConfigManager() {
               ['schoolName', 'Nama resmi sekolah'],
               ['schoolShortName', 'Nama singkat'],
               ['schoolAddress', 'Alamat sekolah'],
-              ['schoolPhone', 'Nomor telepon/WhatsApp'],
+              ['schoolPhone', 'Nomor telepon'],
+              ['schoolWhatsapp', 'Nomor WhatsApp panitia (mis. 0812...)'],
               ['schoolEmail', 'Email resmi'],
               ['website', 'Website sekolah'],
               ['headmasterName', 'Nama kepala sekolah'],
+              ['schoolLogoUrl', 'URL logo sekolah (https://... atau /logo.png)'],
             ] as const
           ).map(([key, title]) => (
             <label key={key}>
@@ -406,11 +448,37 @@ export function SystemConfigManager() {
           ))}
 
           <label className="md:col-span-2">
+            <span className={labelClass}>Visi sekolah (tampil di halaman Profil)</span>
+            <textarea
+              rows={3}
+              className={inputClass}
+              value={site.schoolVision}
+              onChange={(e) =>
+                setSite({ ...site, schoolVision: e.target.value })
+              }
+            />
+          </label>
+
+          <label className="md:col-span-2">
             <span className={labelClass}>
-              Informasi penting untuk pengunjung
+              Misi sekolah (tulis satu poin per baris)
             </span>
             <textarea
               rows={4}
+              className={inputClass}
+              value={site.schoolMission}
+              onChange={(e) =>
+                setSite({ ...site, schoolMission: e.target.value })
+              }
+            />
+          </label>
+
+          <label className="md:col-span-2">
+            <span className={labelClass}>
+              Informasi penting untuk pengunjung (banner beranda)
+            </span>
+            <textarea
+              rows={3}
               className={inputClass}
               value={site.publicNotice}
               onChange={(e) =>
@@ -436,10 +504,11 @@ export function SystemConfigManager() {
             <button
               className="rounded-lg border px-3 py-2 text-sm font-semibold"
               onClick={() => {
+                const suggested = nextYearCodeFrom(year.code);
                 setNewYear(true);
                 setYear({
-                  code: '2028/2029',
-                  name: 'Tahun Pelajaran 2028/2029',
+                  code: suggested,
+                  name: `Tahun Pelajaran ${suggested}`,
                   quotaTotal: null,
                   isActive: true,
                 });
@@ -503,22 +572,30 @@ export function SystemConfigManager() {
 
           {newYear && (
             <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-              Tahun pelajaran baru akan menjadi aktif setelah disimpan.
-              Gelombang dan pengumuman tahun sebelumnya tidak dihapus.
+              Tahun pelajaran baru akan menjadi aktif setelah disimpan. Data tahun sebelumnya tetap tersimpan di database dan akan otomatis dibackup sebagai snapshot JSON ke Cloudflare R2.
             </p>
           )}
 
           <div>
-            <p className={labelClass}>Riwayat tahun pelajaran</p>
+            <p className={labelClass}>Riwayat tahun pelajaran (klik untuk melihat)</p>
             <div className="flex flex-wrap gap-2">
               {years.map((item) => (
-                <span
+                <button
+                  type="button"
                   key={item.id}
-                  className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600"
+                  onClick={() => {
+                    setNewYear(false);
+                    if (item.id) void refresh(item.id);
+                  }}
+                  className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                    item.id === year.id
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
                 >
                   {item.code}
                   {item.isActive ? ' · Aktif' : ''}
-                </span>
+                </button>
               ))}
             </div>
           </div>

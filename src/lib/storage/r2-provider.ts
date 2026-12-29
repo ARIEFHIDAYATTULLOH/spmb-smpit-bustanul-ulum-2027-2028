@@ -4,9 +4,11 @@ import type { StorageProvider } from './storage-provider';
 function assertAllowedKey(key: string): void {
   if (
     !key ||
+    key.includes('..') ||
     !(
       key.startsWith('registrations/') ||
-      key.startsWith('payment-proofs/')
+      key.startsWith('payment-proofs/') ||
+      key.startsWith('backups/')
     )
   ) {
     throw new Error('Kunci objek storage tidak valid.');

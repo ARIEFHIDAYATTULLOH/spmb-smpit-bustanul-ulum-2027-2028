@@ -70,8 +70,8 @@ if (fs.existsSync(path.join(baselineDir, 'migration.sql'))) {
 const dbConfigured = Boolean(process.env.DATABASE_URL && !/USER:PASSWORD|HOST/.test(process.env.DATABASE_URL));
 add(dbConfigured ? 'PASS' : 'WARN', 'PostgreSQL connection', 'DATABASE_URL is not configured in this audit environment; no database connection or migration was attempted.');
 
-const envPlaceholders = ['replace-with-', 'replace-me', 'ACCOUNT_ID', 'DIRECT_HOST'];
-const unresolved = envPlaceholders.filter((token) => envExample.includes(token));
+const envPlaceholders = [/replace[-_]with[-_]/i, /replace[-_]me/i, /USER:PASSWORD/, /YOUR[-_]DIRECT[-_]HOST/i];
+const unresolved = envPlaceholders.filter((pattern) => pattern.test(envExample));
 add('WARN', 'External secrets and storage', `Example environment contains ${unresolved.length} placeholder patterns. Configure private R2 credentials and production secrets locally; never commit .env.`);
 
 console.log('\nSPMB — PRE-INSTALLATION READINESS\n');

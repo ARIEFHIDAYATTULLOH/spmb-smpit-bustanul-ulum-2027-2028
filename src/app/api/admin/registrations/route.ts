@@ -1,18 +1,21 @@
-import { authorizeApiModule } from '@/lib/auth/module-permissions';
+import { requireModulePermission } from '@/lib/auth/module-permissions';
 import { NextRequest, NextResponse } from 'next/server';
 import { RegistrationStatus, DocumentStatus } from '@prisma/client';
 import { getDb } from '@/lib/db';
-import { requireStaff } from '@/lib/auth/authorization';
 
 export const dynamic = 'force-dynamic';
-const allowedRoles = ['SUPER_ADMIN', 'ADMIN', 'VERIFIKATOR'] as const;
 const validStatuses = new Set(Object.values(RegistrationStatus));
 
 export async function GET(request: NextRequest) {
   const prisma = await getDb();
-  const permissionDenied = await authorizeApiModule('REGISTRATION', 'VIEW');
-  if (permissionDenied) return permissionDenied;
-  const staff = await requireStaff([...allowedRoles]);
+  const access = await requireModulePermission('REGISTRATION', 'VIEW');
+  if (!access.ok) {
+    return NextResponse.json(
+      { error: access.status === 401 ? 'Sesi login tidak valid atau telah berakhir.' : 'Anda tidak memiliki izin untuk tindakan ini.' },
+      { status: access.status, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
+  const staff = access.user;
   const params = request.nextUrl.searchParams;
   const q = (params.get('q') ?? '').trim().slice(0, 100);
   const rawStatus = params.get('status') ?? '';

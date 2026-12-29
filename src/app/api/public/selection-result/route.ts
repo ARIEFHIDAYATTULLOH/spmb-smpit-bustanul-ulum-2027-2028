@@ -9,5 +9,5 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: 'Nomor pendaftaran atau NISN tidak valid.' }, { status: 400 });
   const registration = await prisma.registration.findUnique({ where: { registrationNumber: parsed.data.registrationNumber }, select: { id: true, academicYearId: true, applicant: { select: { fullName: true, nisn: true } }, selectionResult: { select: { status: true, finalScore: true, publishedAt: true } } } });
   if (!registration || registration.applicant.nisn !== parsed.data.nisn || !registration.selectionResult?.publishedAt) return NextResponse.json({ error: 'Hasil belum tersedia atau data yang dimasukkan tidak cocok.' }, { status: 404 });
-  return NextResponse.json({ ok: true, applicantName: registration.applicant.fullName, status: registration.selectionResult.status, finalScore: registration.selectionResult.finalScore?.toString() ?? null });
+  return NextResponse.json({ ok: true, applicantName: registration.applicant.fullName, status: registration.selectionResult.status, finalScore: registration.selectionResult.finalScore?.toString() ?? null }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
 }

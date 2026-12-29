@@ -32,5 +32,5 @@ export async function POST(request: NextRequest) {
     });
   }
   const current = await prisma.reRegistration.findUnique({ where: { registrationId: registration.id } });
-  return NextResponse.json({ ok: true, applicantName: registration.applicant.fullName, registrationNumber: registration.registrationNumber, status: current?.status ?? 'NOT_STARTED', paymentRequired: current?.paymentRequired ?? false, feeAmount: current?.feeAmount.toString() ?? '0', paymentStatus: current?.paymentStatus ?? 'NOT_REQUIRED', notes: current?.notes ?? null, confirmedAt: current?.confirmedAt?.toISOString() ?? null });
+  return NextResponse.json({ ok: true, applicantName: registration.applicant.fullName, registrationNumber: registration.registrationNumber, status: current?.status ?? 'NOT_STARTED', paymentRequired: current?.paymentRequired ?? false, feeAmount: current?.feeAmount.toString() ?? '0', paymentStatus: current?.paymentStatus ?? 'NOT_REQUIRED', notes: current?.notes ?? null, confirmedAt: current?.confirmedAt?.toISOString() ?? null }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
 }

@@ -1,4 +1,3 @@
-
 import {
   createHash,
   randomBytes,
@@ -6,7 +5,9 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 
-const KEY_LENGTH = 64;
+const PBKDF2_ITERATIONS = 100_000; // Cloudflare Workers Web Crypto native max; stays within 10ms Free CPU budget.
+const PBKDF2_KEY_LENGTH = 32;
+const SCRYPT_KEY_LENGTH = 64;
 const SCRYPT_OPTIONS = {
   N: 16384,
   r: 8,
@@ -14,23 +15,54 @@ const SCRYPT_OPTIONS = {
   maxmem: 64 * 1024 * 1024,
 };
 
-function deriveKey(password: string, salt: Buffer): Promise<Buffer> {
+function deriveScryptKey(password: string, salt: Buffer): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     scryptCallback(
       password,
       salt,
-      KEY_LENGTH,
+      SCRYPT_KEY_LENGTH,
       SCRYPT_OPTIONS,
       (error, derivedKey) => {
         if (error) {
           reject(error);
           return;
         }
-
         resolve(derivedKey);
       },
     );
   });
+}
+
+async function derivePbkdf2Key(
+  password: string,
+  salt: Uint8Array,
+  iterations: number,
+  keyLength = PBKDF2_KEY_LENGTH,
+): Promise<Buffer> {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) {
+    throw new Error('Web Crypto API tidak tersedia.');
+  }
+  const encoder = new TextEncoder();
+  const keyMaterial = await subtle.importKey(
+    'raw',
+    encoder.encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits'],
+  );
+  const saltBytes = new Uint8Array(salt);
+  const bits = await subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      hash: 'SHA-256',
+      salt: saltBytes,
+      iterations,
+    },
+    keyMaterial,
+    keyLength * 8,
+  );
+  return Buffer.from(bits);
 }
 
 function getPasswordPepper(): string {
@@ -55,12 +87,13 @@ function getTokenPepper(): string {
 
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
-  const derived = await deriveKey(
+  const derived = await derivePbkdf2Key(
     `${password}${getPasswordPepper()}`,
     salt,
+    PBKDF2_ITERATIONS,
   );
 
-  return `scrypt$16384$8$1$${salt.toString('hex')}$${derived.toString('hex')}`;
+  return `pbkdf2$sha256$${PBKDF2_ITERATIONS}$${salt.toString('hex')}$${derived.toString('hex')}`;
 }
 
 export async function verifyPassword(
@@ -68,31 +101,56 @@ export async function verifyPassword(
   encoded: string,
 ): Promise<boolean> {
   try {
-    const [algorithm, n, r, p, saltHex, keyHex] = encoded.split('$');
+    const parts = encoded.split('$');
 
-    if (
-      algorithm !== 'scrypt' ||
-      n !== '16384' ||
-      r !== '8' ||
-      p !== '1' ||
-      !saltHex ||
-      !keyHex
-    ) {
-      return false;
+    if (parts[0] === 'pbkdf2') {
+      const [, digest, iterStr, saltHex, keyHex] = parts;
+      const iterations = Number(iterStr);
+      if (
+        digest !== 'sha256' ||
+        !Number.isInteger(iterations) ||
+        iterations < 10_000 ||
+        iterations > PBKDF2_ITERATIONS ||
+        !saltHex ||
+        !keyHex
+      ) {
+        return false;
+      }
+
+      const expected = Buffer.from(keyHex, 'hex');
+      if (expected.length !== PBKDF2_KEY_LENGTH) {
+        return false;
+      }
+
+      const actual = await derivePbkdf2Key(
+        `${password}${getPasswordPepper()}`,
+        Buffer.from(saltHex, 'hex'),
+        iterations,
+      );
+
+      return actual.length === expected.length && timingSafeEqual(actual, expected);
     }
 
-    const expected = Buffer.from(keyHex, 'hex');
+    if (parts[0] === 'scrypt') {
+      const [, n, r, p, saltHex, keyHex] = parts;
+      if (n !== '16384' || r !== '8' || p !== '1' || !saltHex || !keyHex) {
+        return false;
+      }
 
-    if (expected.length !== KEY_LENGTH) {
-      return false;
+      const expected = Buffer.from(keyHex, 'hex');
+      if (expected.length !== SCRYPT_KEY_LENGTH) {
+        return false;
+      }
+
+      const actual = await deriveScryptKey(
+        `${password}${getPasswordPepper()}`,
+        Buffer.from(saltHex, 'hex'),
+      );
+
+      return actual.length === expected.length && timingSafeEqual(actual, expected);
     }
 
-    const actual = await deriveKey(
-      `${password}${getPasswordPepper()}`,
-      Buffer.from(saltHex, 'hex'),
-    );
-
-    return timingSafeEqual(actual, expected);
+    return false;
   } catch {
     return false;
   }

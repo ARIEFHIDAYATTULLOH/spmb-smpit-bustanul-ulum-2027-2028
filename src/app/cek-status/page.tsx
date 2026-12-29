@@ -1,3 +1,26 @@
-import Link from 'next/link';
-import { ArrowLeft, SearchCheck } from 'lucide-react';
-export default function StatusPage() { return <main className="min-h-screen bg-[#f5f7f2] px-5 py-10"><div className="mx-auto max-w-xl"><Link href="/" className="inline-flex items-center gap-2 text-sm text-[#476157]"><ArrowLeft size={16}/> Kembali</Link><section className="mt-8 rounded-3xl border border-[#e1e7de] bg-white p-8 shadow-sm"><SearchCheck size={34} className="text-[#9a7c38]"/><h1 className="mt-5 text-2xl font-semibold text-[#17382f]">Cek Status Pendaftaran</h1><p className="mt-2 text-sm leading-6 text-[#68756f]">Fitur pencarian status akan diaktifkan setelah modul pendaftaran dan database selesai dibangun.</p><div className="mt-6 rounded-xl bg-[#f2f5ef] p-4 text-sm text-[#53645b]">Nomor pendaftaran belum dapat diperiksa pada BUILD 01.</div></section></div></main> }
+import type { Metadata } from 'next';
+import { PublicShell, PageIntro } from '@/components/public-site';
+import StatusLookup from './lookup';
+
+export const metadata: Metadata = {
+  title: 'Cek Status Pendaftaran | SPMB SMP IT Bustanul Ulum',
+  description: 'Periksa status pendaftaran dan verifikasi berkas SPMB SMP IT Bustanul Ulum.',
+};
+
+export default function StatusPage() {
+  return (
+    <PublicShell>
+      <PageIntro
+        eyebrow="STATUS PENDAFTARAN"
+        title="Cek status pendaftaran."
+        description="Pantau status verifikasi berkas dan tahapan seleksi menggunakan nomor pendaftaran dan kode akses Anda."
+      />
+      <main className="mx-auto max-w-5xl px-5 py-12">
+        <StatusLookup />
+        <p className="mx-auto mt-6 max-w-xl text-center text-xs leading-5 text-[#89938c]">
+          Simpan nomor pendaftaran dan kode akses dengan baik. Hubungi panitia SPMB apabila Anda mengalami kendala verifikasi berkas.
+        </p>
+      </main>
+    </PublicShell>
+  );
+}

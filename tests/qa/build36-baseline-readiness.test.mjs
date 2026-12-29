@@ -13,7 +13,7 @@ test('BUILD 36 readiness reports current schema inventory and migration state wi
   const r = run();
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /Prisma schema inventory: 33 model; 24 enum/);
-  assert.match(r.stdout, /Incremental migration files: 3\/3 folders contain migration\.sql/);
+  assert.match(r.stdout, /Incremental migration files: 4\/4 folders contain migration\.sql/);
   assert.match(r.stdout, /PostgreSQL migration provider/);
   assert.match(r.stdout, /Initial baseline state: Existing: 20261117000000_initial_baseline/);
   assert.match(r.stdout, /Result: REVIEW REQUIRED/);

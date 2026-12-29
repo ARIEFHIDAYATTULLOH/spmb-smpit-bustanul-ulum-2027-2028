@@ -142,7 +142,7 @@ export async function POST(request: NextRequest) {
         data: {
           registrationId: registration.id,
           tokenHash: hashToken(accessCode),
-          expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 90),
+          expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 180),
         },
       });
 
@@ -156,7 +156,7 @@ export async function POST(request: NextRequest) {
       waveName: created.waveName,
       accessCode,
       message: 'Pendaftaran berhasil dikirim. Simpan nomor pendaftaran dan kode akses ini.',
-    }, { status: 201 });
+    }, { status: 201, headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
     const errors: Record<string, { status: number; message: string }> = {

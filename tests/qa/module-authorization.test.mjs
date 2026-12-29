@@ -81,7 +81,7 @@ test('Every exported admin HTTP handler invokes a module guard', () => {
     }
   }
   walk(apiRoot);
-  assert.equal(handlerCount, 48, 'Expected all 48 admin HTTP handlers to be included in the security map');
+  assert.equal(handlerCount, 50, 'Expected all 50 admin HTTP handlers to be included in the security map');
   assert.equal(guardCount, handlerCount, 'Every handler must have exactly one module guard');
 });
 

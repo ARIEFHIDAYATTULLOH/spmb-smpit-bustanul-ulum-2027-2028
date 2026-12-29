@@ -5,8 +5,8 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const prisma = await getDb();
   try {
+    const prisma = await getDb();
     const academicYear = await prisma.academicYear.findFirst({
       where: { isActive: true },
       select: {

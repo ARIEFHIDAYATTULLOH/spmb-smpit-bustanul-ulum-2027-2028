@@ -396,7 +396,7 @@ model ApplicantDocument {
   type            DocumentType
   originalName    String
   storageKey      String          @unique
-  storageProvider StorageProvider @default(GOOGLE_DRIVE)
+  storageProvider StorageProvider @default(R2)
   mimeType        String
   sizeBytes       Int
   status          DocumentStatus  @default(PENDING)
@@ -661,7 +661,7 @@ model PaymentTransaction {
   verifiedById         String?
   rejectionReason      String?
   proofStorageKey      String?
-  proofStorageProvider StorageProvider  @default(GOOGLE_DRIVE)
+  proofStorageProvider StorageProvider  @default(R2)
   proofUploadedAt      DateTime?
   proofOriginalName    String?
   proofMimeType        String?
