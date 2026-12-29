@@ -3,6 +3,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { RefreshCw } from 'lucide-react';
+import { WorkflowGridSkeleton } from '@/components/loading-skeleton';
 
 type Stage = {
   key: string;
@@ -153,8 +155,9 @@ export default function WorkflowOverview() {
           type="button"
           onClick={() => void load()}
           disabled={busy}
-          className="rounded-lg border border-[#dce4dc] px-3 py-2 text-sm font-semibold text-[#0b5946] disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#dce4dc] px-3 py-2 text-sm font-semibold text-[#0b5946] transition hover:bg-emerald-50 disabled:opacity-50"
         >
+          <RefreshCw size={14} className={busy ? 'animate-spin' : ''} />
           {busy ? 'Memuat…' : 'Perbarui'}
         </button>
       </div>
@@ -167,6 +170,12 @@ export default function WorkflowOverview() {
         <p className="mt-1 text-sm font-medium text-[#17382f]">
           {data.academicYear.name} · {data.academicYear.code}
         </p>
+      )}
+
+      {busy && !data && (
+        <div className="mt-5 spmb-fade-in">
+          <WorkflowGridSkeleton count={6} />
+        </div>
       )}
 
       {data && (

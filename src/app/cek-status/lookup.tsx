@@ -248,8 +248,9 @@ export default function StatusLookup() {
 
         <button
           disabled={loading || !registrationNumber.trim() || !accessCode.trim()}
-          className="w-full rounded-xl bg-[#073d32] px-5 py-3 font-semibold text-white disabled:opacity-50"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#073d32] px-5 py-3 font-semibold text-white transition hover:bg-[#0b5946] disabled:opacity-50"
         >
+          {loading && <LoaderCircle size={17} className="animate-spin" />}
           {loading ? 'Memeriksa…' : 'Periksa status pendaftaran'}
         </button>
       </form>

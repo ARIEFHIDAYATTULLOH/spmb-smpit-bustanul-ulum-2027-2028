@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, CloudUpload, Download, Eye, RefreshCw, ShieldAlert, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeft, CloudUpload, Download, Eye, LoaderCircle, RefreshCw, ShieldAlert, ShieldCheck, X } from 'lucide-react';
+import { CardListSkeleton, LoadingBar } from '@/components/loading-skeleton';
 
 type BackupItem = {
   key: string;
@@ -355,7 +356,10 @@ export default function BackupManager() {
 
           <div className="mt-4 space-y-2">
             {loadingList ? (
-              <p className="py-6 text-center text-sm text-slate-500">Memuat daftar arsip backup...</p>
+              <div className="space-y-3 py-2">
+                <LoadingBar label="Memuat daftar arsip backup dari Cloudflare R2…" />
+                <CardListSkeleton count={3} />
+              </div>
             ) : backups.length === 0 ? (
               <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">
                 Belum ada arsip backup tersimpan di Cloudflare R2. Backup otomatis akan terbuat setiap kali Anda mengaktifkan tahun ajaran baru.
@@ -394,18 +398,18 @@ export default function BackupManager() {
                       type="button"
                       disabled={busy !== null}
                       onClick={() => void previewArchived(item.key)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#073d32] bg-white px-3 py-2 text-xs font-semibold text-[#073d32] disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#073d32] bg-white px-3 py-2 text-xs font-semibold text-[#073d32] transition hover:bg-emerald-50 disabled:opacity-50"
                     >
-                      <Eye size={14} />
+                      {busy === `preview:${item.key}` ? <LoaderCircle size={14} className="animate-spin" /> : <Eye size={14} />}
                       {busy === `preview:${item.key}` ? 'Memuat...' : 'Pratinjau'}
                     </button>
                     <button
                       type="button"
                       disabled={busy !== null}
                       onClick={() => void downloadArchived(item.key)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#073d32] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#073d32] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#0b5946] disabled:opacity-50"
                     >
-                      <Download size={14} />
+                      {busy === item.key ? <LoaderCircle size={14} className="animate-spin" /> : <Download size={14} />}
                       {busy === item.key ? 'Mengunduh...' : 'Unduh'}
                     </button>
                   </div>

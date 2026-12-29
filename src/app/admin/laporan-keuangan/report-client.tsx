@@ -2,6 +2,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { LoaderCircle } from 'lucide-react';
+import { KpiSkeletonGrid, LoadingBar, TableSkeleton } from '@/components/loading-skeleton';
 
 type Row = {
   id: string;
@@ -193,9 +195,10 @@ export default function FinanceReport() {
           <button
             disabled={busy}
             onClick={() => void load()}
-            className="self-end rounded-xl bg-[#073d32] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 self-end rounded-xl bg-[#073d32] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0b5946] disabled:opacity-50"
           >
-            Tampilkan laporan
+            {busy && <LoaderCircle size={16} className="animate-spin" />}
+            {busy ? 'Memuat…' : 'Tampilkan laporan'}
           </button>
 
           <a
@@ -206,10 +209,23 @@ export default function FinanceReport() {
           </a>
         </div>
 
-        <p role="status" className="mt-3 text-sm text-[#68756f]">
-          {message}
-        </p>
+        <div className="mt-3">
+          {busy ? (
+            <LoadingBar label="Menyiapkan laporan keuangan…" />
+          ) : (
+            <p role="status" className="text-sm text-[#68756f]">
+              {message}
+            </p>
+          )}
+        </div>
       </section>
+
+      {busy && !data && (
+        <div className="space-y-5 spmb-fade-in">
+          <KpiSkeletonGrid count={4} />
+          <TableSkeleton rows={5} columns={5} />
+        </div>
+      )}
 
       {data && (
         <>

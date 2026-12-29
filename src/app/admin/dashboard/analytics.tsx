@@ -2,6 +2,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { KpiSkeletonGrid, LoadingBar, TableSkeleton } from '@/components/loading-skeleton';
 
 type Year = {
   id: string;
@@ -311,11 +312,18 @@ export default function DashboardAnalytics() {
         )}
 
         {busy && (
-          <p role="status" className="mt-3 text-xs text-[#68756f]">
-            Memuat statistik…
-          </p>
+          <div className="mt-3">
+            <LoadingBar label="Memuat statistik…" />
+          </div>
         )}
       </section>
+
+      {busy && !data && (
+        <div className="space-y-5 spmb-fade-in">
+          <KpiSkeletonGrid count={4} />
+          <TableSkeleton rows={4} columns={4} />
+        </div>
+      )}
 
       {data && (
         <>
